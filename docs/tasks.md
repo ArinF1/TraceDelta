@@ -4,7 +4,7 @@ This is the execution backlog and status record. Work on one task at a time, nor
 
 ## Now
 
-No task is selected. The finite v0.1 release contract is complete; choose and record a post-v0.1 task explicitly before expanding scope.
+No task is selected. Choose and record a post-v0.1 task explicitly before expanding scope.
 
 ## Next
 
@@ -43,6 +43,12 @@ These tasks remain useful but do not block the first release.
 - **Dependencies:** v0.1, separate prioritization
 
 ## Completed
+
+### TD-039 — Expose trace comparison over local MCP
+
+- **Outcome:** Added three typed, read-only stdio tools for trace comparison, redacted regression inspection, and the existing CLI gate.
+- **Acceptance checked:** Tests exercise the official SDK over in-memory and stdio transports, discover the schemas, and call all tools on synthetic fixtures. Handler tests cover stable ordering, bounds, invalid inputs, redaction, and distinct span identities. Codex, Claude Code, and Cursor setup is documented.
+- **Relevant files:** `cmd/tracedelta/`, `internal/compare/`, `internal/mcp/`, `internal/diff/`, `pkg/tracedelta/`, and [ADR 0004](decisions/0004-local-mcp.md).
 
 ### TD-035 — Add a public Go API tour example
 

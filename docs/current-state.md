@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-07-22
+Last updated: 2026-11-29
 
 ## Current version
 
@@ -10,6 +10,7 @@ The repository uses Go 1.26, the newest stable Go version available when the pro
 
 ## What currently works
 
+- `tracedelta mcp` exposes three typed, read-only tools over local stdio. The tools use the shared comparison pipeline and bounded, redacted, deterministic responses. The README includes client setup.
 - A local `tracedelta compare` command accepts required baseline and candidate fixture paths.
 - A strongly typed parser reads one OTLP/HTTP JSON request object or a trace-only OTLP File Exporter JSONL stream, accepts multiple records/resources/scopes/traces, canonical numeric enums, and exact 64-bit string/number forms, and retains the original symbolic-enum fixtures as compatibility cases.
 - Primitive and recursive array/key-value-list attribute types plus resource/scope context are preserved with a 64-level depth limit. Events and links are validated, then their unused payloads are discarded before normalization or evidence construction.
@@ -76,6 +77,8 @@ The repository uses Go 1.26, the newest stable Go version available when the pro
 - ADR 0002 fixes a finite v0.1 boundary: realistic OTLP JSON, deterministic matching, added/removed/error/latency findings, early redaction, three report formats, a reusable Action and regressed example, useful unit/integration/race/fuzz coverage, versioned binaries, and a 45–60 second demonstration.
 
 ## Latest validation record
+
+Validated on 2026-11-29 through TD-039. The pre-change and final native Windows checks passed formatting, tests, vet, and build. The final race suite, configured lint, and module verification passed. MCP tests verified schema discovery, fixture comparison, inspection, gate policy, deterministic ordering, redaction, actionable failures, and stdio framing. The protocol adapter applies its own finite input bounds and shares the existing CLI and Go API comparison rules.
 
 Validated on 2026-07-22 through TD-035. The public API tour's focused package tests passed deterministic OTLP generation, loopback route/method behavior, oversize-response rejection, all five expected findings, report/redaction contracts, and output-directory overwrite refusal. A live run created non-empty 3,573-byte baseline, 3,586-byte candidate, 456-byte text, 2,886-byte JSON, and 6,469-byte HTML artifacts; it reported one added, one removed, three changed spans, and five typed changes. The repository-native Windows entry point then passed formatting, all eleven packages, vet, and CLI build. `go test -race -count=1 ./...` passed all eleven packages, including the server example.
 

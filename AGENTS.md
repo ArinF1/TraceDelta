@@ -31,6 +31,28 @@ This file is the persistent working agreement for coding agents contributing to 
 - Do not add a `TODO` comment without a corresponding TraceDelta task ID, for example `TODO(TD-014)`.
 - Leave the repository buildable and testable.
 
+## Architecture and invariants
+
+- `cmd/tracedelta` owns command dispatch, standard streams, and process exit codes. `pkg/tracedelta` owns the public Go API and report writers.
+- `internal/compare` runs the shared pipeline. `internal/otlp` parses into `internal/model`, then `internal/redact` removes denied attributes before `internal/normalize` builds evidence. `internal/match` pairs traces and spans, `internal/diff` applies comparison policy, and `internal/report` renders ordered findings.
+- `internal/mcp` owns SDK transport wiring, tool schemas, and tool projections. Keep the comparison rules in the core packages. MCP responses use normalized redacted evidence with an additional restricted output projection.
+- Preserve deterministic pairing, finding order, and byte-stable MCP tool payloads. Generated IDs and absolute clocks cannot determine cross-run identity. Return explicit errors for ambiguous matches.
+- Keep `tracedelta mcp` stdout exclusive to JSON-RPC frames. Route process diagnostics to stderr and return recoverable tool failures as MCP tool errors.
+
+## Build and test commands
+
+```bash
+go build ./cmd/tracedelta
+go test ./...
+go vet ./...
+go test -race ./...
+golangci-lint run
+```
+
+`go vet` is the CI static-analysis check. `golangci-lint run` applies the repository's `.golangci.yml` when golangci-lint is installed. Run `make check` or `./scripts/check.sh` for the Unix essential gate. The race detector requires CGO and a supported C compiler.
+
+Cover behavioral changes at the relevant package and public entry point. Use synthetic traces in `testdata/` or test-local fixtures. For MCP changes, test handler behavior, schema discovery and calls over SDK in-memory transports, privacy in both structured and text results, stable ordering, and stdio purity when changing command wiring.
+
 ## Windows validation
 
 - Use `.\scripts\check.ps1` as the repository-native Windows formatting, test, vet, and build entry point. Run `scripts/check.tests.ps1` after changing its watchdog behavior.

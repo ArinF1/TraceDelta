@@ -40,6 +40,9 @@ Normalization produces a deterministic trace-preserving projection, trace and sp
 
 - `cmd/tracedelta` owns process concerns: command/flag parsing, standard streams, and exit codes. It should contain no comparison rules.
 - `pkg/tracedelta` is the public orchestration boundary. It coordinates a comparison without exposing internal wire-format details.
+- `internal/compare` runs the shared parse, redact, normalize, match, and diff pipeline for the public Go API and MCP. It returns ordered findings and their normalized matches.
+
+- `internal/mcp` registers typed tools on the official SDK's stdio transport. It projects those findings and matches into bounded agent responses and keeps protocol errors distinct from gate verdicts. [ADR 0004](decisions/0004-local-mcp.md)
 - `internal/model` contains typed domain values such as traces, spans, recursive attribute values, resource/scope context, status, comparison results, and changes.
 - `internal/otlp` decodes the supported OTLP JSON subset, validates required span fields, and translates wire values into domain values.
 - `internal/redact` deep-copies parsed snapshots and recursively removes built-in or caller-denied attributes before evidence construction.

@@ -208,6 +208,31 @@ func TestSnapshotRejectsInvalidParentGraphs(t *testing.T) {
 	}
 }
 
+func TestSnapshotParentDepthBoundaries(t *testing.T) {
+	if DefaultMaxParentDepth != 1_024 {
+		t.Fatalf("DefaultMaxParentDepth = %d, want 1024", DefaultMaxParentDepth)
+	}
+
+	exact := model.Snapshot{Traces: []model.Trace{{Spans: parentChain(DefaultMaxParentDepth + 1)}}}
+	if _, err := Snapshot(exact, Options{MaxParentDepth: DefaultMaxParentDepth}); err != nil {
+		t.Fatalf("Snapshot(exact parent depth) error = %v", err)
+	}
+
+	over := model.Snapshot{Traces: []model.Trace{{Spans: parentChain(DefaultMaxParentDepth + 2)}}}
+	_, err := Snapshot(over, Options{MaxParentDepth: DefaultMaxParentDepth})
+	if err == nil || !strings.Contains(err.Error(), "parent depth exceeds maximum of 1024") {
+		t.Fatalf("Snapshot(over parent depth) error = %v, want depth-limit error", err)
+	}
+
+	if _, err := Snapshot(over, Options{}); err != nil {
+		t.Fatalf("Snapshot(zero unlimited parent depth) error = %v", err)
+	}
+	if _, err := Snapshot(model.Snapshot{}, Options{MaxParentDepth: -1}); err == nil ||
+		!strings.Contains(err.Error(), "maximum parent depth must be non-negative") {
+		t.Fatalf("Snapshot(negative parent depth) error = %v", err)
+	}
+}
+
 func TestDurationBucketingBoundaries(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -462,6 +487,21 @@ func TestSnapshotAssignsGlobalOccurrencesAfterCanonicalOrdering(t *testing.T) {
 
 func TestSnapshotDeepChainHasLinearSizeCanonicalOutput(t *testing.T) {
 	const spanCount = 1024
+	spans := parentChain(spanCount)
+
+	normalized, err := Snapshot(model.Snapshot{Traces: []model.Trace{{Spans: spans}}}, Options{})
+	if err != nil {
+		t.Fatalf("Snapshot() error = %v", err)
+	}
+	if got := len(normalized.Traces[0].Spans); got != spanCount {
+		t.Fatalf("normalized span count = %d, want %d", got, spanCount)
+	}
+	if encodedSize := len(marshalSnapshot(t, normalized)); encodedSize > 1_000_000 {
+		t.Fatalf("normalized JSON size = %d bytes, want a linear-size result below 1 MB", encodedSize)
+	}
+}
+
+func parentChain(spanCount int) []model.Span {
 	spans := make([]model.Span, spanCount)
 	for index := range spans {
 		spanID := fmt.Sprintf("span-%04d", index)
@@ -476,17 +516,7 @@ func TestSnapshotDeepChainHasLinearSizeCanonicalOutput(t *testing.T) {
 			StartTime:    uint64(index),
 		}
 	}
-
-	normalized, err := Snapshot(model.Snapshot{Traces: []model.Trace{{Spans: spans}}}, Options{})
-	if err != nil {
-		t.Fatalf("Snapshot() error = %v", err)
-	}
-	if got := len(normalized.Traces[0].Spans); got != spanCount {
-		t.Fatalf("normalized span count = %d, want %d", got, spanCount)
-	}
-	if encodedSize := len(marshalSnapshot(t, normalized)); encodedSize > 1_000_000 {
-		t.Fatalf("normalized JSON size = %d bytes, want a linear-size result below 1 MB", encodedSize)
-	}
+	return spans
 }
 
 func parseFixture(t *testing.T, name string) model.Snapshot {
@@ -495,7 +525,7 @@ func parseFixture(t *testing.T, name string) model.Snapshot {
 	if err != nil {
 		t.Fatalf("open fixture %s: %v", name, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	snapshot, err := otlp.Parse(file)
 	if err != nil {
 		t.Fatalf("parse fixture %s: %v", name, err)

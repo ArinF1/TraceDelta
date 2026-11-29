@@ -64,7 +64,7 @@ func TestSnapshotServerRoutesAndMethods(t *testing.T) {
 	if err != nil {
 		t.Fatalf("POST /baseline.json error = %v", err)
 	}
-	response.Body.Close()
+	_ = response.Body.Close()
 	if response.StatusCode != http.StatusMethodNotAllowed {
 		t.Fatalf("POST /baseline.json status = %d, want 405", response.StatusCode)
 	}
@@ -73,7 +73,7 @@ func TestSnapshotServerRoutesAndMethods(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET /missing error = %v", err)
 	}
-	response.Body.Close()
+	_ = response.Body.Close()
 	if response.StatusCode != http.StatusNotFound {
 		t.Fatalf("GET /missing status = %d, want 404", response.StatusCode)
 	}

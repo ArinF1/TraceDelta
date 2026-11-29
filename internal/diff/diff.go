@@ -80,45 +80,56 @@ type Options struct {
 
 // Compare detects additions, removals, status changes, and duration changes.
 func Compare(matches match.Result, options Options) (Result, error) {
+	result, _, err := CompareWithSpanKinds(matches, options)
+	return result, err
+}
+
+// CompareWithSpanKinds also returns the span kind associated with each ordered
+// change. Together with its name, service and occurrence, it identifies the
+// exact span without adding fields to the existing comparison result.
+func CompareWithSpanKinds(matches match.Result, options Options) (Result, []string, error) {
 	if options.DurationThreshold < 0 || math.IsNaN(options.DurationThreshold) || math.IsInf(options.DurationThreshold, 0) {
-		return Result{}, fmt.Errorf("duration threshold must be a finite, non-negative ratio")
+		return Result{}, nil, fmt.Errorf("duration threshold must be a finite, non-negative ratio")
 	}
 	if options.DurationThresholdAbsolute < 0 {
-		return Result{}, fmt.Errorf("absolute duration threshold must be non-negative")
+		return Result{}, nil, fmt.Errorf("absolute duration threshold must be non-negative")
 	}
 
 	result := Result{
 		AddedSpans:   len(matches.Added),
 		RemovedSpans: len(matches.Removed),
 	}
+	type spanChange struct {
+		change Change
+		kind   string
+	}
+	var changes []spanChange
+	add := func(span model.NormalizedSpan, change Change) {
+		change.SpanName = span.Key.Name
+		change.ServiceName = span.Key.ServiceName
+		change.Occurrence = span.Occurrence
+		changes = append(changes, spanChange{change: change, kind: span.Key.Kind})
+	}
 	for _, span := range matches.Added {
-		result.Changes = append(result.Changes, Change{
-			Kind:        KindAdded,
-			Field:       FieldNone,
-			SpanName:    span.Key.Name,
-			ServiceName: span.Key.ServiceName,
-			Occurrence:  span.Occurrence,
+		add(span, Change{
+			Kind:  KindAdded,
+			Field: FieldNone,
 		})
 	}
 	for _, span := range matches.Removed {
-		result.Changes = append(result.Changes, Change{
-			Kind:        KindRemoved,
-			Field:       FieldNone,
-			SpanName:    span.Key.Name,
-			ServiceName: span.Key.ServiceName,
-			Occurrence:  span.Occurrence,
+		add(span, Change{
+			Kind:  KindRemoved,
+			Field: FieldNone,
 		})
 	}
 	for _, pair := range matches.Paired {
 		changed := false
 		if pair.Baseline.Status != pair.Candidate.Status {
 			changed = true
-			result.Changes = append(result.Changes, Change{
-				Kind:          KindChanged,
-				Field:         FieldStatus,
-				SpanName:      pair.Baseline.Key.Name,
-				ServiceName:   pair.Baseline.Key.ServiceName,
-				Occurrence:    pair.Baseline.Occurrence,
+			add(pair.Baseline, Change{
+				Kind:  KindChanged,
+				Field: FieldStatus,
+
 				Before:        string(pair.Baseline.Status),
 				After:         string(pair.Candidate.Status),
 				BeforePresent: true,
@@ -127,12 +138,10 @@ func Compare(matches match.Result, options Options) (Result, error) {
 		}
 		if errorTypeChanged(pair.Baseline, pair.Candidate) {
 			changed = true
-			result.Changes = append(result.Changes, Change{
-				Kind:          KindChanged,
-				Field:         FieldErrorType,
-				SpanName:      pair.Baseline.Key.Name,
-				ServiceName:   pair.Baseline.Key.ServiceName,
-				Occurrence:    pair.Baseline.Occurrence,
+			add(pair.Baseline, Change{
+				Kind:  KindChanged,
+				Field: FieldErrorType,
+
 				Before:        pair.Baseline.ErrorType,
 				After:         pair.Candidate.ErrorType,
 				BeforePresent: pair.Baseline.ErrorTypePresent,
@@ -141,12 +150,10 @@ func Compare(matches match.Result, options Options) (Result, error) {
 		}
 		if durationChanged(pair.Baseline.Duration, pair.Candidate.Duration, options.DurationThreshold, options.DurationThresholdAbsolute) {
 			changed = true
-			result.Changes = append(result.Changes, Change{
-				Kind:                      KindChanged,
-				Field:                     FieldDuration,
-				SpanName:                  pair.Baseline.Key.Name,
-				ServiceName:               pair.Baseline.Key.ServiceName,
-				Occurrence:                pair.Baseline.Occurrence,
+			add(pair.Baseline, Change{
+				Kind:  KindChanged,
+				Field: FieldDuration,
+
 				Before:                    pair.Baseline.Duration.String(),
 				After:                     pair.Candidate.Duration.String(),
 				BeforePresent:             true,
@@ -160,10 +167,18 @@ func Compare(matches match.Result, options Options) (Result, error) {
 		}
 	}
 
-	sort.SliceStable(result.Changes, func(i, j int) bool {
-		return lessChange(result.Changes[i], result.Changes[j])
+	sort.SliceStable(changes, func(i, j int) bool {
+		return lessChange(changes[i].change, changes[j].change)
 	})
-	return result, nil
+	var kinds []string
+	if len(changes) > 0 {
+		result.Changes = make([]Change, len(changes))
+		kinds = make([]string, len(changes))
+		for i, entry := range changes {
+			result.Changes[i], kinds[i] = entry.change, entry.kind
+		}
+	}
+	return result, kinds, nil
 }
 
 func errorTypeChanged(baseline, candidate model.NormalizedSpan) bool {

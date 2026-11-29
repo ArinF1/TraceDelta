@@ -2,6 +2,7 @@ package otlp
 
 import (
 	"bytes"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -172,6 +173,98 @@ func TestParseRejectsEmptyInput(t *testing.T) {
 	}
 }
 
+func TestParseUsesDocumentedDefaultLimits(t *testing.T) {
+	if DefaultMaxInputBytes != 32<<20 {
+		t.Fatalf("DefaultMaxInputBytes = %d, want %d", DefaultMaxInputBytes, 32<<20)
+	}
+	if DefaultMaxSpans != 10_000 {
+		t.Fatalf("DefaultMaxSpans = %d, want 10000", DefaultMaxSpans)
+	}
+}
+
+func TestParseWithLimitsEnforcesInputBytesAtExactBoundary(t *testing.T) {
+	input := []byte(validDocument)
+	if _, err := ParseWithLimits(bytes.NewReader(input), int64(len(input)), 1); err != nil {
+		t.Fatalf("ParseWithLimits(exact byte limit) error = %v", err)
+	}
+
+	_, err := ParseWithLimits(bytes.NewReader(input), int64(len(input)-1), 1)
+	if err == nil || !strings.Contains(err.Error(), "input exceeds maximum size") {
+		t.Fatalf("ParseWithLimits(over byte limit) error = %v, want size-limit error", err)
+	}
+}
+
+func TestParseWithLimitsAcceptsMaximumSignedByteLimit(t *testing.T) {
+	if _, err := ParseWithLimits(strings.NewReader(validDocument), math.MaxInt64, 1); err != nil {
+		t.Fatalf("ParseWithLimits(maximum signed byte limit) error = %v", err)
+	}
+}
+
+func TestParseWithLimitsReadsAtMostOneByteBeyondLimit(t *testing.T) {
+	const maxInputBytes = 64
+	input := `{"ignored":"` + strings.Repeat("x", 1_000) + `"}`
+	reader := &countingReader{reader: strings.NewReader(input)}
+
+	_, err := ParseWithLimits(reader, maxInputBytes, 1)
+	if err == nil || !strings.Contains(err.Error(), "input exceeds maximum size of 64 bytes") {
+		t.Fatalf("ParseWithLimits() error = %v, want value-free size-limit error", err)
+	}
+	if reader.bytesRead != maxInputBytes+1 {
+		t.Fatalf("ParseWithLimits() read %d bytes, want exactly %d", reader.bytesRead, maxInputBytes+1)
+	}
+}
+
+func TestParseWithLimitsCountsSpansAcrossJSONLRecords(t *testing.T) {
+	first := validDocument
+	second := strings.NewReplacer(
+		"11111111111111111111111111111111", "33333333333333333333333333333333",
+		"2222222222222222", "4444444444444444",
+		"checkout.handle", "private.candidate.operation",
+	).Replace(validDocument)
+	input := first + "\n" + second
+
+	snapshot, err := ParseWithLimits(strings.NewReader(input), int64(len(input)), 2)
+	if err != nil {
+		t.Fatalf("ParseWithLimits(exact span limit) error = %v", err)
+	}
+	if len(snapshot.Traces) != 2 {
+		t.Fatalf("ParseWithLimits(exact span limit) trace count = %d, want 2", len(snapshot.Traces))
+	}
+
+	_, err = ParseWithLimits(strings.NewReader(input), int64(len(input)), 1)
+	if err == nil || !strings.Contains(err.Error(), "record[1]: span count exceeds maximum of 1") {
+		t.Fatalf("ParseWithLimits(over span limit) error = %v, want aggregate span-limit error", err)
+	}
+	if strings.Contains(err.Error(), "private.candidate.operation") {
+		t.Fatalf("ParseWithLimits(over span limit) leaked a span value: %v", err)
+	}
+}
+
+func TestParseWithLimitsRejectsInvalidLimitsWithoutReading(t *testing.T) {
+	for _, test := range []struct {
+		name          string
+		maxInputBytes int64
+		maxSpans      int
+		wantError     string
+	}{
+		{name: "zero bytes", maxSpans: 1, wantError: "maximum input bytes"},
+		{name: "negative bytes", maxInputBytes: -1, maxSpans: 1, wantError: "maximum input bytes"},
+		{name: "zero spans", maxInputBytes: 1, wantError: "maximum span count"},
+		{name: "negative spans", maxInputBytes: 1, maxSpans: -1, wantError: "maximum span count"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			reader := &countingReader{reader: strings.NewReader(validDocument)}
+			_, err := ParseWithLimits(reader, test.maxInputBytes, test.maxSpans)
+			if err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("ParseWithLimits() error = %v, want %q", err, test.wantError)
+			}
+			if reader.bytesRead != 0 {
+				t.Fatalf("ParseWithLimits() read %d bytes before rejecting limits", reader.bytesRead)
+			}
+		})
+	}
+}
+
 func TestParseRejectsExcessivelyNestedAnyValue(t *testing.T) {
 	value := `{"stringValue":"leaf"}`
 	for range maxAnyValueDepth {
@@ -183,6 +276,17 @@ func TestParseRejectsExcessivelyNestedAnyValue(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "nested AnyValue exceeds maximum depth 64") {
 		t.Fatalf("Parse(deep AnyValue) error = %v, want maximum depth error", err)
 	}
+}
+
+type countingReader struct {
+	reader    io.Reader
+	bytesRead int64
+}
+
+func (reader *countingReader) Read(destination []byte) (int, error) {
+	count, err := reader.reader.Read(destination)
+	reader.bytesRead += int64(count)
+	return count, err
 }
 
 func TestParseAcceptsEmptyOTLPEnvelopes(t *testing.T) {

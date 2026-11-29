@@ -3,6 +3,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	tracemcp "github.com/ArinF1/TraceDelta/internal/mcp"
 	"github.com/ArinF1/TraceDelta/pkg/tracedelta"
 )
 
@@ -38,6 +40,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "compare":
 		return runCompare(args[1:], stdout, stderr)
+	case "mcp":
+		switch {
+		case len(args) == 2 && (args[1] == "--help" || args[1] == "-h"):
+			fprintln(stderr, "Usage: tracedelta mcp")
+		case len(args) != 1:
+			writeError(stderr, errors.New("mcp does not accept arguments; use tracedelta mcp --help"))
+			return exitUsageError
+		default:
+			if err := tracemcp.Run(context.Background(), "dev", stderr); err != nil {
+				writeError(stderr, fmt.Errorf("MCP server: %w", err))
+				return exitUsageError
+			}
+		}
+		return exitNoDifferences
 	case "help", "-h", "--help":
 		writeRootUsage(stdout)
 		return exitNoDifferences
@@ -51,10 +67,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 func runCompare(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("tracedelta compare", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	options := tracedelta.DefaultOptions()
 	baselinePath := flags.String("baseline", "", "baseline OTLP JSON trace file (required)")
 	candidatePath := flags.String("candidate", "", "candidate OTLP JSON trace file (required)")
-	durationThreshold := flags.String("duration-threshold", "20%", "minimum relative duration increase to report")
-	durationThresholdAbsolute := flags.String("duration-threshold-absolute", "10ms", "minimum absolute duration increase to report")
+	defaultPercent := strconv.FormatFloat(options.DurationThreshold*100, 'f', -1, 64) + "%"
+	durationThreshold := flags.String("duration-threshold", defaultPercent, "minimum relative duration increase to report")
+	durationThresholdAbsolute := flags.String("duration-threshold-absolute", options.DurationThresholdAbsolute.String(), "minimum absolute duration increase to report")
 	format := flags.String("format", "text", "report format: text, json, or html")
 	output := flags.String("output", "", "write the report to this new file instead of stdout")
 	force := flags.Bool("force", false, "replace an existing --output file")
@@ -105,7 +123,6 @@ func runCompare(args []string, stdout, stderr io.Writer) int {
 		writeError(stderr, err)
 		return exitUsageError
 	}
-	options := tracedelta.DefaultOptions()
 	options.DurationThreshold = threshold
 	options.DurationThresholdAbsolute = absoluteThreshold
 	options.RedactedAttributeKeys = append([]string(nil), redactedAttributes...)
@@ -223,7 +240,7 @@ func writeReportOutput(stdout io.Writer, outputPath string, force bool, contents
 	removeOnError := !force
 	written, err := file.Write(contents)
 	if err != nil || written != len(contents) {
-		file.Close()
+		_ = file.Close()
 		if removeOnError {
 			_ = os.Remove(outputPath)
 		}
@@ -263,7 +280,7 @@ func parseDurationThreshold(value string) (float64, error) {
 }
 
 func writeError(w io.Writer, err error) {
-	fmt.Fprintf(w, "Error: %v\n", err)
+	_, _ = fmt.Fprintf(w, "Error: %v\n", err)
 }
 
 func writeRootUsage(w io.Writer) {
@@ -271,6 +288,7 @@ func writeRootUsage(w io.Writer) {
 	fprintln(w, "")
 	fprintln(w, "Commands:")
 	fprintln(w, "  compare   Compare baseline and candidate OTLP JSON trace files")
+	fprintln(w, "  mcp       Serve read-only trace tools over stdio")
 }
 
 func writeCompareUsage(w io.Writer, flags *flag.FlagSet) {
@@ -282,5 +300,5 @@ func writeCompareUsage(w io.Writer, flags *flag.FlagSet) {
 }
 
 func fprintln(w io.Writer, text string) {
-	fmt.Fprintln(w, text)
+	_, _ = fmt.Fprintln(w, text)
 }

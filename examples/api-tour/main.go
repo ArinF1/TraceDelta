@@ -145,7 +145,7 @@ func fetchSnapshot(client *http.Client, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("server returned %s", response.Status)
 	}
@@ -221,5 +221,5 @@ func writeChange(w io.Writer, change tracedelta.Change) {
 	if field == "" {
 		field = "span"
 	}
-	fmt.Fprintf(w, "  %-7s %-10s %s\n", change.Kind, field, change.SpanName)
+	_, _ = fmt.Fprintf(w, "  %-7s %-10s %s\n", change.Kind, field, change.SpanName)
 }

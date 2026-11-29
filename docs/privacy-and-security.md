@@ -31,7 +31,7 @@ Built-in rules are case-insensitive and conservatively remove:
 
 Go embedding callers can add exact denylisted keys through `tracedelta.Options.RedactedAttributeKeys`. Matching is case-insensitive and surrounding whitespace in configured keys is ignored. An empty configured key fails without rendering trace values. Caller rules always override the fixed safe evidence set: denying `http.route`, an RPC key, `error.type`, or `service.name` removes it before evidence construction. Denying `service.name` also clears the derived service field.
 
-CLI callers can supply the same narrowing policy with repeatable `--redact-attribute KEY` flags. There is intentionally no option to add evidence keys or load an arbitrary policy/configuration file.
+CLI comparison callers can supply the same narrowing policy with repeatable `--redact-attribute KEY` flags.
 
 The fixed matching set remains `http.request.method`, `http.route`, `rpc.method`, and `rpc.service`. A string `error.type` is safe error evidence but is excluded from identity; non-string forms are treated as missing and callers may deny the key. Composite values under safe keys are not serialized into evidence. General user-defined evidence allowlists are deferred because they can silently broaden disclosure.
 
@@ -42,6 +42,12 @@ Removal rather than a visible placeholder is intentional: a constant replacement
 Key-based redaction reduces accidental disclosure; it is not anonymization. Custom attributes can carry sensitive values under harmless-looking keys, and span names, service names, route templates, RPC names, file paths, schema URLs, trace state, status text, or other non-attribute fields can themselves be sensitive or malformed. The current comparison model drops most of those fields, and status messages are not evidence, but users must still sanitize source telemetry and use `RedactedAttributeKeys` for organization-specific attributes.
 
 Parser validation occurs before redaction and may identify a failing field or attribute key, though it does not dump attribute values. Input trace files remain sensitive on disk. Replacing a value only in a renderer would be insufficient, which is why the implemented stage sits before every evidence-producing component.
+
+## Local MCP clients
+
+Run the stdio server for a trusted local client. It opens regular files with the process's filesystem permissions. The client receives the returned evidence and may pass it to a model provider. Use sanitized captures with static span names, since operation labels are visible to the client.
+
+Each tool goes through the built-in attribute redaction stage. A tool's optional JSON denylist can only remove additional keys. The MCP projection omits resource and scope attributes and derived service names, shows only fixed HTTP method values, and masks other projected attribute values. It also masks `error.type` values and omits raw parser errors because those can contain trace-derived fields.
 
 ## Threat model
 
