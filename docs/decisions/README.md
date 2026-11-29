@@ -7,6 +7,8 @@ Architecture decision records (ADRs) preserve decisions that materially constrai
 - [0001 — Initial architecture](0001-initial-architecture.md) — Accepted
 - [0002 — Finite v0.1 release boundary](0002-v0.1-release-boundary.md) — Accepted
 
+- [0004 — Local MCP tools](0004-local-mcp.md) — Accepted
+
 ## Format
 
 Use the next four-digit number and a short lowercase filename, for example `0002-json-report-schema.md`. Each ADR contains:

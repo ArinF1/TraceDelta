@@ -8,9 +8,10 @@ Current:
 
 ```text
 tracedelta compare
+tracedelta mcp
 ```
 
-No collection, server, upload, or GitHub command exists. Future commands should be added only when a concrete workflow cannot remain a flag or a separate integration script.
+TraceDelta supports local comparison and a local stdio MCP server.
 
 ## `tracedelta compare`
 
@@ -104,3 +105,29 @@ Configuration files and arbitrary rule/plugin configuration are outside v0.1. Ty
 Use the repository's provider-neutral [`scripts/ci-compare.sh`](../scripts/ci-compare.sh) wrapper when a CI job needs both JSON and HTML artifacts without writing report content to its log. It accepts four positional arguments—a built TraceDelta binary, a baseline file, a candidate file, and a new report-directory path—followed only by value pairs for `--duration-threshold`, `--duration-threshold-absolute`, or repeatable `--redact-attribute`. It performs the same comparison once per selected format and verifies that both runs agree.
 
 The wrapper preserves `tracedelta-report.json` and `tracedelta-report.html` for completed comparisons, returning `0` for no findings and `1` for findings. It returns `2` for missing files, invalid inputs, tool/output failure, absent reports, or inconsistent results and removes any partial reports. The report directory must not already exist. A complete copyable CI gate and artifact-upload guidance are in [`examples/ci/README.md`](../examples/ci/README.md).
+
+## `tracedelta mcp`
+
+Launch the local MCP server with `tracedelta mcp`. It accepts no positional arguments or settings flags. Stdout is reserved for newline-delimited JSON-RPC frames. Process diagnostics and `tracedelta mcp --help` go to stderr. Tool input errors leave the session available for the next call. The process exits `0` on a clean disconnect and `2` for a usage or server failure.
+
+All tools accept the following fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `baseline_path` | Required string | Readable local baseline OTLP JSON or JSONL file. |
+| `candidate_path` | Required string | Readable local candidate OTLP JSON or JSONL file. |
+| `duration_threshold_percent` | Optional number | Minimum non-negative relative increase. `20` means 20% and is the default. |
+| `duration_threshold_absolute` | Optional string | Minimum non-negative increase expressed as a Go duration, for example `10ms` (default) or `0s`. |
+| `redaction_config_path` | Optional string | Local JSON file of up to 64 KiB containing `{"redact_attribute_keys":["http.route"]}`. Extra keys extend built-in redaction. |
+
+Absolute paths avoid differences in client working directories. Each MCP trace input must contain spans and fit within 32 MiB, 10,000 aggregate spans, 64 nested attribute levels, and 1,024 parent links. Input frames are capped at 64 KiB. Built-in redaction always runs before normalized evidence is created.
+
+| Tool | Result |
+| --- | --- |
+| `compare_traces` | `pass` or `fail`, complete counts, and up to 10 each of new errors, resolved errors, and latency regressions. Error lists include added and removed spans with `ERROR` status. Latency is ranked by descending absolute increase in nanoseconds, with ties in comparison order. |
+| `inspect_regression` | Supply exactly one of `regression_id` or an exact `operation` name that identifies a single changed span. Returns the available sides, status, latency delta, match signals, selected redacted attributes, and findings. When the baseline duration is zero the percentage delta is omitted. |
+| `check_gate` | An explicit `passed` verdict, a total count, and the first 10 blocking findings in comparison order. Every CLI finding blocks the gate, including resolved errors and added or removed spans. The verdict is a normal result even on failure. |
+
+Use the same paths and options when passing a regression ID from `compare_traces` or `check_gate` to `inspect_regression`. IDs are scoped to one comparison. Displayed operation labels are capped at 128 characters. Use the ID when a label is shortened or a name matches multiple spans.
+
+The detailed output can show a standard HTTP method and masks other selected attribute values. It indicates the presence and change of `error.type` while masking its value. Service names, raw IDs, clocks, status messages, and parser excerpts are omitted. [Privacy and security](privacy-and-security.md)

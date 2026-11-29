@@ -110,15 +110,65 @@ type jsonKVListValue struct {
 
 const maxAnyValueDepth = 64
 
+const (
+	// DefaultMaxInputBytes is the parser's default bound for one input stream.
+	DefaultMaxInputBytes = 32 << 20
+	// DefaultMaxSpans is the parser's default aggregate span bound.
+	DefaultMaxSpans = 10_000
+)
+
+type byteLimitReader struct {
+	reader    io.Reader
+	remaining uint64
+}
+
+func (reader *byteLimitReader) Read(destination []byte) (int, error) {
+	if reader.remaining == 0 {
+		return 0, io.EOF
+	}
+	if uint64(len(destination)) > reader.remaining {
+		destination = destination[:int(reader.remaining)]
+	}
+	count, err := reader.reader.Read(destination)
+	reader.remaining -= uint64(count)
+	return count, err
+}
+
 // Parse decodes either one OTLP/HTTP JSON trace request object or a trace-only
 // OTLP File Exporter JSON Lines stream. Unknown message fields are ignored as
 // required by OTLP JSON; known non-trace envelopes fail contextually.
 func Parse(r io.Reader) (model.Snapshot, error) {
+	return parse(r, 0, 0)
+}
+
+// ParseWithLimits applies positive byte and aggregate span limits while
+// decoding the supported trace input shapes.
+func ParseWithLimits(r io.Reader, maxInputBytes int64, maxSpans int) (model.Snapshot, error) {
+	if maxInputBytes <= 0 {
+		return model.Snapshot{}, errors.New("maximum input bytes must be positive")
+	}
+	if maxSpans <= 0 {
+		return model.Snapshot{}, errors.New("maximum span count must be positive")
+	}
+
+	return parse(r, maxInputBytes, maxSpans)
+}
+
+func parse(r io.Reader, maxInputBytes int64, maxSpans int) (model.Snapshot, error) {
+	var limited *byteLimitReader
+	if maxInputBytes > 0 {
+		limited = &byteLimitReader{reader: r, remaining: uint64(maxInputBytes) + 1}
+		r = limited
+	}
 	decoder := json.NewDecoder(r)
 	documents := make([]exportDocument, 0, 1)
+	spanCount := 0
 	for recordIndex := 0; ; recordIndex++ {
 		var raw json.RawMessage
 		if err := decoder.Decode(&raw); err != nil {
+			if limited != nil && limited.remaining == 0 {
+				return model.Snapshot{}, fmt.Errorf("input exceeds maximum size of %d bytes", maxInputBytes)
+			}
 			if errors.Is(err, io.EOF) {
 				if len(documents) == 0 {
 					return model.Snapshot{}, errors.New("decode OTLP JSON: input is empty")
@@ -127,6 +177,9 @@ func Parse(r io.Reader) (model.Snapshot, error) {
 			}
 			return model.Snapshot{}, fmt.Errorf("decode OTLP JSON record[%d]: %w", recordIndex, err)
 		}
+		if limited != nil && limited.remaining == 0 {
+			return model.Snapshot{}, fmt.Errorf("input exceeds maximum size of %d bytes", maxInputBytes)
+		}
 		if err := validateTopLevelObject(raw); err != nil {
 			return model.Snapshot{}, fmt.Errorf("decode OTLP JSON record[%d]: %w", recordIndex, err)
 		}
@@ -134,10 +187,29 @@ func Parse(r io.Reader) (model.Snapshot, error) {
 		if err := json.Unmarshal(raw, &document); err != nil {
 			return model.Snapshot{}, fmt.Errorf("decode OTLP JSON record[%d]: %w", recordIndex, err)
 		}
+		recordSpans := documentSpanCount(document)
+		if maxSpans > 0 && recordSpans > maxSpans-spanCount {
+			return model.Snapshot{}, fmt.Errorf(
+				"decode OTLP JSON record[%d]: span count exceeds maximum of %d",
+				recordIndex,
+				maxSpans,
+			)
+		}
+		spanCount += recordSpans
 		documents = append(documents, document)
 	}
 
 	return convertDocuments(documents)
+}
+
+func documentSpanCount(document exportDocument) int {
+	count := 0
+	for _, resourceSpans := range document.ResourceSpans {
+		for _, scopeSpans := range resourceSpans.ScopeSpans {
+			count += len(scopeSpans.Spans)
+		}
+	}
+	return count
 }
 
 func validateTopLevelObject(raw json.RawMessage) error {

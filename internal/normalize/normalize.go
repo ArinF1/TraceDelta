@@ -16,11 +16,17 @@ import (
 	"github.com/ArinF1/TraceDelta/internal/model"
 )
 
+// DefaultMaxParentDepth is the normalizer's default parent-link bound.
+const DefaultMaxParentDepth = 1_024
+
 // Options controls deterministic normalization.
 type Options struct {
 	// DurationBucket is the width used to floor span durations. Zero preserves
 	// exact durations; negative values are invalid.
 	DurationBucket time.Duration
+	// MaxParentDepth bounds internal parent links before recursive canonical
+	// processing. Zero leaves the internal normalizer unbounded.
+	MaxParentDepth int
 }
 
 type canonicalNode struct {
@@ -52,6 +58,9 @@ type spanFingerprint struct {
 func Snapshot(input model.Snapshot, options Options) (model.NormalizedSnapshot, error) {
 	if options.DurationBucket < 0 {
 		return model.NormalizedSnapshot{}, fmt.Errorf("duration bucket must be non-negative")
+	}
+	if options.MaxParentDepth < 0 {
+		return model.NormalizedSnapshot{}, fmt.Errorf("maximum parent depth must be non-negative")
 	}
 
 	canonical := make([]canonicalTrace, 0, len(input.Traces))
@@ -151,7 +160,7 @@ func normalizeTrace(trace model.Trace, options Options) (model.NormalizedTrace, 
 		nodes[parentIndex].children = append(nodes[parentIndex].children, index)
 	}
 
-	if err := validateAcyclicParents(nodes); err != nil {
+	if err := validateParentGraph(nodes, options.MaxParentDepth); err != nil {
 		return model.NormalizedTrace{}, err
 	}
 	for index := range nodes {
@@ -225,35 +234,47 @@ func denseStartOrders(spans []model.Span) []int {
 	return result
 }
 
-func validateAcyclicParents(nodes []canonicalNode) error {
+func validateParentGraph(nodes []canonicalNode, maxParentDepth int) error {
 	const (
 		unvisited = iota
 		visiting
-		visited
+		resolved
 	)
 	states := make([]int, len(nodes))
-	var visit func(int) error
-	visit = func(index int) error {
-		switch states[index] {
-		case visiting:
+	depths := make([]int, len(nodes))
+	path := make([]int, 0)
+	for startIndex := range nodes {
+		if states[startIndex] == resolved {
+			continue
+		}
+
+		path = path[:0]
+		index := startIndex
+		for index >= 0 && states[index] == unvisited {
+			states[index] = visiting
+			path = append(path, index)
+			index = nodes[index].parentIndex
+		}
+		if index >= 0 && states[index] == visiting {
 			return fmt.Errorf("span[%d]: parent relationships contain a cycle", nodes[index].sourceIndex)
-		case visited:
-			return nil
 		}
 
-		states[index] = visiting
-		if nodes[index].parentIndex >= 0 {
-			if err := visit(nodes[index].parentIndex); err != nil {
-				return err
+		parentDepth := -1
+		if index >= 0 {
+			parentDepth = depths[index]
+		}
+		for pathIndex := len(path) - 1; pathIndex >= 0; pathIndex-- {
+			nodeIndex := path[pathIndex]
+			parentDepth++
+			if maxParentDepth > 0 && parentDepth > maxParentDepth {
+				return fmt.Errorf(
+					"span[%d]: parent depth exceeds maximum of %d",
+					nodes[nodeIndex].sourceIndex,
+					maxParentDepth,
+				)
 			}
-		}
-		states[index] = visited
-		return nil
-	}
-
-	for index := range nodes {
-		if err := visit(index); err != nil {
-			return err
+			depths[nodeIndex] = parentDepth
+			states[nodeIndex] = resolved
 		}
 	}
 	return nil

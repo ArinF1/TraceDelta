@@ -88,6 +88,50 @@ go build -o ./bin/tracedelta ./cmd/tracedelta
 
 The comparison command, flags, output contract, and exit codes are specified in [`docs/cli-spec.md`](docs/cli-spec.md).
 
+## Using TraceDelta with Coding Agents (MCP)
+
+Build TraceDelta from this checkout and launch its local stdio server:
+
+```bash
+go build -o ./bin/tracedelta ./cmd/tracedelta
+./bin/tracedelta mcp
+```
+
+On Windows, build with `go build -o .\bin\tracedelta.exe ./cmd/tracedelta` and use the full path to `tracedelta.exe` in your client. The MCP client starts the process for you, so you can stop any manually launched server before configuring the client. Replace `/absolute/path/to/tracedelta` in the examples with your binary's path.
+
+**Codex**
+
+```bash
+codex mcp add tracedelta -- /absolute/path/to/tracedelta mcp
+```
+
+[Codex MCP configuration](https://developers.openai.com/codex/mcp)
+
+**Claude Code**
+
+```bash
+claude mcp add --transport stdio tracedelta -- /absolute/path/to/tracedelta mcp
+```
+
+[Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
+
+**Cursor** uses a project-level `.cursor/mcp.json` file:
+
+```json
+{
+  "mcpServers": {
+    "tracedelta": {
+      "command": "/absolute/path/to/tracedelta",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+[Cursor MCP configuration](https://cursor.com/docs/mcp)
+
+Ask the agent to call `compare_traces` with absolute `baseline_path` and `candidate_path` values. Use `inspect_regression` with a returned `regression_id` for span-level evidence, and `check_gate` for the same pass/fail policy as CI. Use synthetic or sanitized captures with static span names. The client receives selected evidence and may include it in model context. [Tool inputs, limits, and redaction](docs/cli-spec.md#tracedelta-mcp)
+
 ## Versioned binaries
 
 The published [v0.1.0 release](https://github.com/ArinF1/TraceDelta/releases/tag/v0.1.0) provides Linux amd64/arm64, macOS amd64/arm64, and Windows amd64 binaries plus one SHA-256 checksum file. Download the binary for your platform and `tracedelta_0.1.0_checksums.txt`, then verify it before execution:
