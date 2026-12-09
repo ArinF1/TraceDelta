@@ -255,3 +255,9 @@ Use this shape:
 
 - **Outcome:** PR #16 merged the v1 source into `main`. The user-approved annotated tag points to the exact hosted-tested commit `c0e0047`. GitHub publication run 48313650411 succeeded and GitHub lists v1.0.0 as the latest stable release.
 - **Validation:** Candidate push and PR CI and the manual release rehearsal passed. Independently downloaded both the rehearsal bundle and the public bundle, verified their six SHA-256 entries and all five binary version labels, and ran the Windows version and baseline self-comparison against each. Finalized the README, current state, and supported-version policy.
+
+## 2026-12-09 — Demonstrate skipped retrieval in a RAG pipeline
+
+- **Scope:** TD-040 adds a separate local example with two fictional documents, lexical retrieval, a deterministic generator, and baseline and retrieval-bypass scenarios.
+- **Validation:** The Go 1.26.12 Windows gate and focused race test passed. Both runs printed the same answer. The first replay's assertion counted a summary line as a finding. The corrected replay verified a passing control and exactly one removed `rag.retrieve` span with exit `1`.
+- **Next:** TD-041 records a separate retrieval-quality evaluation task.

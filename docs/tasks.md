@@ -14,6 +14,12 @@ Select one post-v1 task for implementation.
 
 These tasks remain useful but do not block the v1 stability release.
 
+### TD-041 — Evaluate retrieval quality on the RAG example
+
+- **Description:** Add a fixed set of fictional questions with known relevant documents and measure retrieval recall at a fixed rank cutoff.
+- **Acceptance criteria:** A ranking regression lowers recall even when the retrieval span still exists. Evaluator fixtures are synthetic and traces omit the query, passages, and generated text.
+- **Dependencies:** TD-040, separate prioritization.
+
 ### TD-009 — Compare database operation shapes safely
 
 - **Description:** Detect meaningful database system/operation/statement-shape changes without reporting bound values or sensitive literals.
@@ -48,6 +54,12 @@ These tasks remain useful but do not block the v1 stability release.
 
 - **Outcome:** The approved candidate commit `c0e0047` passed GitHub CI and the hosted release rehearsal. PR #16 merged the verified tree, and the annotated `v1.0.0` tag points to the tested commit. The release workflow published five version-identifying binaries, a license notice file, and their checksum manifest. [Release](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0)
 - **Acceptance checked:** Independent downloads verified all six SHA-256 entries and all five embedded version labels. The published Windows binary reported `tracedelta v1.0.0` and passed baseline self-comparison. The changelog and support policy record 1.x.
+
+### TD-040 — Demonstrate a RAG retrieval regression
+
+- **Outcome:** The offline example executes lexical retrieval and passes the selected excerpt to a deterministic generation stub. Both scenarios print the same answer and emit valid OTLP JSON containing only static span names, IDs, relationships, and timings. The baseline self-comparison returns `0`; skipping retrieval returns `1` with exactly one removed `rag.retrieve` span.
+- **Acceptance checked:** Unit tests cover query matching, absence of payload text, deterministic replay, overwrite refusal, and the public comparison API. The Windows gate, focused race test, and built CLI replay passed.
+- **Relevant files:** `examples/rag/`, `README.md`, `docs/current-state.md`
 
 ### TD-039 — Expose trace comparison over local MCP
 
