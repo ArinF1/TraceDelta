@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ArinF1/TraceDelta/internal/diff"
+	"github.com/ArinF1/TraceDelta/internal/normalize"
+	"github.com/ArinF1/TraceDelta/internal/otlp"
 )
 
 func TestCompareFilesExample(t *testing.T) {
@@ -27,10 +28,20 @@ func TestCompareFilesExample(t *testing.T) {
 	}
 }
 
-func TestDefaultOptionsUseV01LatencyThresholds(t *testing.T) {
+func TestDefaultOptionsUseV1Defaults(t *testing.T) {
 	options := DefaultOptions()
 	if options.DurationThreshold != 0.20 || options.DurationThresholdAbsolute != 10*time.Millisecond {
 		t.Fatalf("DefaultOptions() = %#v, want 20%% and 10ms latency thresholds", options)
+	}
+	if options.Limits.MaxInputBytes != DefaultMaxInputBytes ||
+		options.Limits.MaxSpans != DefaultMaxSpans ||
+		options.Limits.MaxParentDepth != DefaultMaxParentDepth {
+		t.Fatalf("DefaultOptions().Limits = %#v, want documented resource defaults", options.Limits)
+	}
+	if DefaultMaxInputBytes != otlp.DefaultMaxInputBytes ||
+		DefaultMaxSpans != otlp.DefaultMaxSpans ||
+		DefaultMaxParentDepth != normalize.DefaultMaxParentDepth {
+		t.Fatal("public and internal resource defaults differ")
 	}
 }
 
@@ -170,7 +181,7 @@ func TestCompareErrorTypeChangeAndCallerDenial(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compare() error = %v", err)
 	}
-	if len(comparison.Changes) != 1 || comparison.Changes[0].Field != diff.FieldErrorType || comparison.Changes[0].Before != "synthetic.Timeout" || comparison.Changes[0].After != "synthetic.Declined" {
+	if len(comparison.Changes) != 1 || comparison.Changes[0].Field != ChangeFieldErrorType || comparison.Changes[0].Before != "synthetic.Timeout" || comparison.Changes[0].After != "synthetic.Declined" {
 		t.Fatalf("Compare() changes = %#v, want one safe error.type change", comparison.Changes)
 	}
 	encoded := fmt.Sprintf("%#v", comparison)
@@ -267,4 +278,147 @@ func TestCompareRejectsAmbiguousSiblingSpansContextually(t *testing.T) {
 	if strings.Contains(err.Error(), "private-child") {
 		t.Fatalf("Compare() span ambiguity error leaked trace-derived name: %v", err)
 	}
+}
+
+func TestCompareZeroValueLimitsUseDefaults(t *testing.T) {
+	input := minimalSnapshot()
+	comparison, err := Compare(strings.NewReader(input), strings.NewReader(input), Options{})
+	if err != nil {
+		t.Fatalf("Compare() error = %v", err)
+	}
+	if comparison.HasDifferences() {
+		t.Fatalf("Compare() = %#v, want no differences", comparison)
+	}
+	if comparison.Changes != nil {
+		t.Fatalf("Compare().Changes = %#v, want nil for v0.1 compatibility", comparison.Changes)
+	}
+}
+
+func TestCompareRejectsInvalidLimitsBeforeReading(t *testing.T) {
+	tests := []struct {
+		name      string
+		limits    Limits
+		wantError string
+	}{
+		{name: "bytes", limits: Limits{MaxInputBytes: -1}, wantError: "maximum input bytes must be non-negative"},
+		{name: "spans", limits: Limits{MaxSpans: -1}, wantError: "maximum span count must be non-negative"},
+		{name: "parent depth", limits: Limits{MaxParentDepth: -1}, wantError: "maximum parent depth must be non-negative"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Compare(panicReader{}, panicReader{}, Options{Limits: test.limits})
+			if err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("Compare() error = %v, want %q", err, test.wantError)
+			}
+		})
+	}
+}
+
+func TestCompareWiresPositiveSpanAndParentDepthLimits(t *testing.T) {
+	input := parentChainSnapshot(3)
+	options := DefaultOptions()
+	options.Limits.MaxSpans = 2
+	_, err := Compare(strings.NewReader(input), strings.NewReader(input), options)
+	if err == nil || !strings.Contains(err.Error(), "parse baseline traces: decode OTLP JSON record[0]: span count exceeds maximum of 2") {
+		t.Fatalf("Compare(over span limit) error = %v, want public span-limit error", err)
+	}
+
+	options.Limits.MaxSpans = 3
+	options.Limits.MaxParentDepth = 1
+	_, err = Compare(strings.NewReader(input), strings.NewReader(input), options)
+	if err == nil || !strings.Contains(err.Error(), "normalize baseline traces: trace[0]: span[2]: parent depth exceeds maximum of 1") {
+		t.Fatalf("Compare(over parent depth) error = %v, want public parent-depth error", err)
+	}
+
+	options.Limits.MaxParentDepth = 2
+	comparison, err := Compare(strings.NewReader(input), strings.NewReader(input), options)
+	if err != nil {
+		t.Fatalf("Compare(exact public limits) error = %v", err)
+	}
+	if comparison.HasDifferences() {
+		t.Fatalf("Compare(exact public limits) = %#v, want no differences", comparison)
+	}
+}
+
+func TestCompareRejectsZeroSpanCaptures(t *testing.T) {
+	valid := minimalSnapshot()
+	empty := `{"resourceSpans":[]}`
+	tests := []struct {
+		name      string
+		baseline  string
+		candidate string
+		wantError string
+	}{
+		{name: "baseline", baseline: empty, candidate: valid, wantError: "parse baseline traces: input contains no spans"},
+		{name: "candidate", baseline: valid, candidate: empty, wantError: "parse candidate traces: input contains no spans"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Compare(strings.NewReader(test.baseline), strings.NewReader(test.candidate), DefaultOptions())
+			if err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("Compare() error = %v, want %q", err, test.wantError)
+			}
+		})
+	}
+}
+
+func TestCompareInputLimitErrorsIdentifyRoleWithoutValues(t *testing.T) {
+	valid := minimalSnapshot()
+	oversized := strings.TrimSuffix(valid, "}") + `,"padding":"private-limit-value"}`
+	tests := []struct {
+		name      string
+		baseline  string
+		candidate string
+		wantRole  string
+	}{
+		{name: "baseline", baseline: oversized, candidate: valid, wantRole: "baseline"},
+		{name: "candidate", baseline: valid, candidate: oversized, wantRole: "candidate"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			options := DefaultOptions()
+			options.Limits.MaxInputBytes = int64(len(valid))
+			_, err := Compare(strings.NewReader(test.baseline), strings.NewReader(test.candidate), options)
+			if err == nil || !strings.Contains(err.Error(), "parse "+test.wantRole+" traces: input exceeds maximum size") {
+				t.Fatalf("Compare() error = %v, want contextual size error", err)
+			}
+			if strings.Contains(err.Error(), "private-limit-value") {
+				t.Fatalf("Compare() error leaked trace-derived value: %v", err)
+			}
+		})
+	}
+}
+
+type panicReader struct{}
+
+func (panicReader) Read([]byte) (int, error) {
+	panic("input was read before option validation")
+}
+
+func minimalSnapshot() string {
+	return `{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"11111111111111111111111111111111","spanId":"1111111111111111","name":"operation","kind":1,"startTimeUnixNano":"1","endTimeUnixNano":"2"}]}]}]}`
+}
+
+func parentChainSnapshot(spanCount int) string {
+	var input strings.Builder
+	input.WriteString(`{"resourceSpans":[{"scopeSpans":[{"spans":[`)
+	for index := range spanCount {
+		if index > 0 {
+			input.WriteByte(',')
+		}
+		parent := ""
+		if index > 0 {
+			parent = fmt.Sprintf(`,"parentSpanId":"%016x"`, index)
+		}
+		fmt.Fprintf(
+			&input,
+			`{"traceId":"11111111111111111111111111111111","spanId":"%016x"%s,"name":"operation","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}`,
+			index+1,
+			parent,
+			index,
+			index+1,
+		)
+	}
+	input.WriteString(`]}]}]}`)
+	return input.String()
 }

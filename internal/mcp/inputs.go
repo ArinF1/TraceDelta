@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ArinF1/TraceDelta/internal/compare"
+	"github.com/ArinF1/TraceDelta/internal/diff"
 	"github.com/ArinF1/TraceDelta/internal/match"
 	"github.com/ArinF1/TraceDelta/internal/normalize"
 	"github.com/ArinF1/TraceDelta/internal/otlp"
@@ -26,29 +27,29 @@ type comparisonInput struct {
 	RedactionConfigPath string   `json:"redaction_config_path,omitempty" jsonschema:"Optional local JSON file containing additional denylisted attribute keys in redact_attribute_keys. Built-in redaction is always applied."`
 }
 
-func compareFiles(ctx context.Context, input comparisonInput) (compare.Result, error) {
+func compareFiles(ctx context.Context, input comparisonInput) (diff.Result, match.Result, error) {
 	if err := ctx.Err(); err != nil {
-		return compare.Result{}, err
+		return diff.Result{}, match.Result{}, err
 	}
 	options, err := input.options()
 	if err != nil {
-		return compare.Result{}, err
+		return diff.Result{}, match.Result{}, err
 	}
 	baseline, err := openInput(input.BaselinePath, "baseline_path")
 	if err != nil {
-		return compare.Result{}, err
+		return diff.Result{}, match.Result{}, err
 	}
 	defer func() { _ = baseline.Close() }()
 	candidate, err := openInput(input.CandidatePath, "candidate_path")
 	if err != nil {
-		return compare.Result{}, err
+		return diff.Result{}, match.Result{}, err
 	}
 	defer func() { _ = candidate.Close() }()
-	result, err := compare.Snapshots(baseline, candidate, options)
+	result, matches, err := compare.Snapshots(baseline, candidate, options)
 	if err != nil {
-		return compare.Result{}, safeComparisonError(err)
+		return diff.Result{}, match.Result{}, safeComparisonError(err)
 	}
-	return result, ctx.Err()
+	return result, matches, ctx.Err()
 }
 
 func (input comparisonInput) options() (compare.Options, error) {

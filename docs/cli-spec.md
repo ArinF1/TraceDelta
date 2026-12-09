@@ -1,6 +1,6 @@
 # Command-line specification
 
-This document separates the current vertical slice from planned v0.1 behavior. It is the public CLI contract unless a newer documented decision supersedes it.
+This document defines the implemented CLI and its v1 compatibility boundary. ADR 0003 governs intentional 1.x changes.
 
 ## Command overview
 
@@ -9,9 +9,21 @@ Current:
 ```text
 tracedelta compare
 tracedelta mcp
+tracedelta version
+tracedelta --version
 ```
 
-TraceDelta supports local comparison and a local stdio MCP server.
+TraceDelta supports local comparison, local stdio MCP, and binary identification.
+
+## `tracedelta version`
+
+Print the binary identity and exit `0`:
+
+```text
+tracedelta v1.0.0
+```
+
+`tracedelta --version` is equivalent. Ordinary development builds report `tracedelta dev`; release builds embed the full requested version label. The command accepts no arguments.
 
 ## `tracedelta compare`
 
@@ -51,9 +63,22 @@ The example fixtures contain differences, so this invocation is expected to exit
 | `--output PATH` | No | empty | Writes the complete report to a newly created file instead of standard output. |
 | `--force` | No | false | Allows replacing an existing `--output`; invalid without `--output`. |
 
-No configuration-file, arbitrary rule, plugin, or evidence-allowlist flag is accepted in v0.1.
+No configuration-file, arbitrary rule, plugin, evidence-allowlist, or resource-limit flag is accepted in v1.
 
 Each input may contain one OTLP/HTTP JSON object or a trace-only OTLP File Exporter JSON Lines stream. The accepted resource/scope/span fields, recursive attribute forms, event/link validation, compatibility extensions, and explicit exclusions are documented in [`testdata/README.md`](../testdata/README.md).
+
+### Input safety envelope
+
+The CLI applies the same finite defaults to baseline and candidate independently:
+
+- at most 32 MiB of encoded input;
+- at most 10,000 aggregate spans across all JSONL records;
+- at most 64 nested OTLP `AnyValue` levels; and
+- at most 1,024 parent links in one trace.
+
+The parser reads no more than the configured byte maximum plus one detection byte. A parsed input containing no spans is an error rather than a passing comparison. Limit, empty-capture, and invalid-parent failures use exit `2` and do not produce a successful report.
+
+Go callers can adjust byte, span, and parent-depth limits through typed options. The CLI deliberately keeps the stable defaults instead of adding tuning flags; inputs outside this test-trace envelope should be reduced or compared through the Go API with an explicit resource decision.
 
 ### Duration threshold
 
@@ -74,7 +99,7 @@ Usage, read, parse, render, and output diagnostics are written to standard error
 3. an ordered change list; and
 4. a result statement.
 
-Changes are ordered deterministically by change category and then stable span key; multiple changes for one span use a stable rule order. Determinism is a compatibility requirement even if precise presentation evolves before v0.1.
+Changes are ordered deterministically by change category and then stable span key; multiple changes for one span use a stable rule order. Determinism is a 1.x compatibility requirement even though precise text and HTML presentation may evolve.
 
 Current error findings preserve status transitions as `status BEFORE -> AFTER`. When both matched spans have `ERROR` status, a changed string `error.type` produces a separate `error.type BEFORE -> AFTER` finding. Missing and present-empty evidence render as `(missing)` and `(empty)`. Status messages, exception messages, and stack traces are never finding evidence.
 
@@ -92,19 +117,13 @@ Each `--redact-attribute KEY` adds one organization-specific exact key to the co
 | --- | --- |
 | `0` | Comparison completed and found no meaningful differences. |
 | `1` | Comparison completed and found behavioral differences under the current policy. |
-| `2` | Invalid command/flags, unsupported format, unreadable input, or parse/validation failure. |
+| `2` | Invalid command/flags, unsupported format, unreadable/empty/over-limit input, or parse/validation/output failure. |
 
 Behavioral differences are a successful comparison result, not a parse error. Scripts must treat `1` separately from `2`.
 
 When invoked through `go run`, the Go tool may print `exit status 1` and itself return a wrapper-specific nonzero code. CI should build/use the TraceDelta binary when it needs the exact documented process code.
 
-Configuration files and arbitrary rule/plugin configuration are outside v0.1. Typed Go options remain explicit values passed through orchestration rather than globals.
-
-## Generic CI invocation
-
-Use the repository's provider-neutral [`scripts/ci-compare.sh`](../scripts/ci-compare.sh) wrapper when a CI job needs both JSON and HTML artifacts without writing report content to its log. It accepts four positional arguments—a built TraceDelta binary, a baseline file, a candidate file, and a new report-directory path—followed only by value pairs for `--duration-threshold`, `--duration-threshold-absolute`, or repeatable `--redact-attribute`. It performs the same comparison once per selected format and verifies that both runs agree.
-
-The wrapper preserves `tracedelta-report.json` and `tracedelta-report.html` for completed comparisons, returning `0` for no findings and `1` for findings. It returns `2` for missing files, invalid inputs, tool/output failure, absent reports, or inconsistent results and removes any partial reports. The report directory must not already exist. A complete copyable CI gate and artifact-upload guidance are in [`examples/ci/README.md`](../examples/ci/README.md).
+Configuration files and arbitrary rule/plugin configuration are outside v1. Typed Go options remain explicit values passed through orchestration rather than globals.
 
 ## `tracedelta mcp`
 
@@ -120,7 +139,7 @@ All tools accept the following fields.
 | `duration_threshold_absolute` | Optional string | Minimum non-negative increase expressed as a Go duration, for example `10ms` (default) or `0s`. |
 | `redaction_config_path` | Optional string | Local JSON file of up to 64 KiB containing `{"redact_attribute_keys":["http.route"]}`. Extra keys extend built-in redaction. |
 
-Absolute paths avoid differences in client working directories. Each MCP trace input must contain spans and fit within 32 MiB, 10,000 aggregate spans, 64 nested attribute levels, and 1,024 parent links. Input frames are capped at 64 KiB. Built-in redaction always runs before normalized evidence is created.
+Absolute paths avoid differences in client working directories. Both trace files must meet the same input limits as `compare`. Input frames are capped at 64 KiB. Built-in redaction always runs before normalized evidence is created.
 
 | Tool | Result |
 | --- | --- |
@@ -131,3 +150,15 @@ Absolute paths avoid differences in client working directories. Each MCP trace i
 Use the same paths and options when passing a regression ID from `compare_traces` or `check_gate` to `inspect_regression`. IDs are scoped to one comparison. Displayed operation labels are capped at 128 characters. Use the ID when a label is shortened or a name matches multiple spans.
 
 The detailed output can show a standard HTTP method and masks other selected attribute values. It indicates the presence and change of `error.type` while masking its value. Service names, raw IDs, clocks, status messages, and parser excerpts are omitted. [Privacy and security](privacy-and-security.md)
+
+## 1.x compatibility policy
+
+The `compare` flag names/defaults, overwrite guarantees, `version` identity paths, and exit meanings are stable for 1.x. New default findings or evidence keys require a new major version unless introduced through an explicit opt-in, because they can change a previously passing CI result.
+
+Human-readable text, diagnostic wording, JSON whitespace, and HTML markup/CSS may evolve without a major version. Finding semantics and deterministic order, output escaping, the JSON field contract, and result/exit policy remain stable. Automation should consume `tracedelta.report/v1`, not scrape text or HTML.
+
+## Generic CI invocation
+
+Use the repository's provider-neutral [`scripts/ci-compare.sh`](../scripts/ci-compare.sh) wrapper when a CI job needs both JSON and HTML artifacts without writing report content to its log. It accepts four positional arguments—a built TraceDelta binary, a baseline file, a candidate file, and a new report-directory path—followed only by value pairs for `--duration-threshold`, `--duration-threshold-absolute`, or repeatable `--redact-attribute`. It performs the same comparison once per selected format and verifies that both runs agree.
+
+The wrapper preserves `tracedelta-report.json` and `tracedelta-report.html` for completed comparisons, returning `0` for no findings and `1` for findings. It returns `2` for missing files, invalid inputs, tool/output failure, absent reports, or inconsistent results and removes any partial reports. The report directory must not already exist. A complete copyable CI gate and artifact-upload guidance are in [`examples/ci/README.md`](../examples/ci/README.md).

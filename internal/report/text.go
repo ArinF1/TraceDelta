@@ -32,18 +32,18 @@ func WriteText(w io.Writer, result diff.Result, metadata Metadata) error {
 		output.WriteString("  None\n")
 	} else {
 		for _, change := range result.Changes {
-			fmt.Fprintf(&output, "  %-8s %s", change.Kind, escapeControls(change.SpanName))
+			fmt.Fprintf(&output, "  %-8s %s", escapeControls(string(change.Kind)), escapeControls(change.SpanName))
 			switch change.Field {
 			case diff.FieldStatus:
-				fmt.Fprintf(&output, " status %s -> %s", change.Before, change.After)
+				fmt.Fprintf(&output, " status %s -> %s", escapeControls(change.Before), escapeControls(change.After))
 			case diff.FieldErrorType:
 				fmt.Fprintf(&output, " error.type %s -> %s", formatEvidence(change.Before, change.BeforePresent), formatEvidence(change.After, change.AfterPresent))
 			case diff.FieldDuration:
 				fmt.Fprintf(
 					&output,
 					" duration %s -> %s (thresholds: >=%s and >=%s)",
-					change.Before,
-					change.After,
+					escapeControls(change.Before),
+					escapeControls(change.After),
 					formatPercentage(change.DurationThresholdRelative),
 					change.DurationThresholdAbsolute,
 				)
@@ -58,8 +58,13 @@ func WriteText(w io.Writer, result diff.Result, metadata Metadata) error {
 		output.WriteString("Result: no behavioral differences detected\n")
 	}
 
-	if _, err := io.WriteString(w, output.String()); err != nil {
+	contents := output.String()
+	written, err := io.WriteString(w, contents)
+	if err != nil {
 		return fmt.Errorf("write text report: %w", err)
+	}
+	if written != len(contents) {
+		return fmt.Errorf("write text report: %w", io.ErrShortWrite)
 	}
 	return nil
 }

@@ -6,7 +6,7 @@
 [![CI](https://github.com/ArinF1/TraceDelta/actions/workflows/ci.yml/badge.svg)](https://github.com/ArinF1/TraceDelta/actions/workflows/ci.yml)
 
 > [!WARNING]
-> TraceDelta v0.1 is experimental software. It implements a finite local comparison contract over a documented OTLP JSON profile; it is not a universal OTLP analyzer or a v1-stable integration contract.
+> The latest published release is the experimental v0.1.0 line. This source tree contains the implemented v1 candidate, but the 1.x compatibility and support promise begins only when the reviewed `v1.0.0` tag is published.
 
 A source diff tells reviewers which lines changed. It does not tell them that checkout now writes an order before payment succeeds, calls inventory three times, drops a database predicate, or becomes materially slower. TraceDelta is being built to compare OpenTelemetry traces from a baseline and a candidate application version and report those runtime behavior changes directly.
 
@@ -34,12 +34,13 @@ Changes:
 Result: behavioral differences detected
 ```
 
+The [MatterHarbor latency demo](examples/matterharbor/README.md) runs the same case-list request against a real ASP.NET Core API and PostgreSQL. In a local replay, the control passed at 6.72 ms. Adding a one-second delay took the HTTP span from 6.71 ms to 1,016.55 ms and produced exactly one finding. The manual workflow uploads HTML and JSON reports before enforcing the regression.
 
 ## Current capabilities
 
-The current vertical slice supports one documented, strongly typed subset of OTLP JSON while retaining the original synthetic fixtures as compatibility cases. It can:
+The implemented v1 candidate supports one documented, strongly typed subset of OTLP JSON while retaining the original synthetic fixtures as compatibility cases. It can:
 
-- read baseline and candidate files into strongly typed models;
+- read baseline and candidate files sequentially into strongly typed models;
 - parse one OTLP/HTTP JSON request or a trace-only OTLP File Exporter JSONL stream, including multiple records, resources, scopes, and traces;
 - preserve recursive typed attributes and validate events and links while keeping unused payloads out of comparison evidence;
 - accept numeric OTLP kind/status enums and exact 64-bit timestamp forms, ignore safe unknown fields, and reject malformed required fields or recognized non-trace envelopes contextually;
@@ -48,25 +49,25 @@ The current vertical slice supports one documented, strongly typed subset of OTL
 - remove built-in credential/personal-data attributes plus caller-denied keys recursively before normalization or evidence construction;
 - pair traces and spans deterministically using normalized root identity, safe semantic attributes, matched-parent context, and distinguishable sibling order while failing explicitly on unresolved ambiguity;
 - report added and removed spans, status changes, safe `error.type` changes between error spans, and duration increases meeting relative and absolute thresholds;
-- render deterministic terminal, schema-versioned JSON, and self-contained offline HTML reports; and
-- return exit code `0` for no meaningful differences, `1` for detected differences, and `2` for usage, file, or parse errors.
+- enforce per-input defaults of 32 MiB, 10,000 spans, 64 nested attribute-value levels, and 1,024 parent links, while rejecting zero-span captures;
+- expose public-owned Go comparison/change types, constants, typed limit overrides, and short-write-safe report writers;
+- render deterministic terminal, schema-versioned JSON, and self-contained offline HTML reports;
+- identify development and release binaries through `version`/`--version`; and
+- return exit code `0` for no meaningful differences, `1` for detected differences, and `2` for usage, file, capture, limit, parse, or output errors.
 
 The supported input profile, compatibility extensions, and current exclusions are documented in [`testdata/README.md`](testdata/README.md); the machine report contract is in [`docs/json-report-schema.md`](docs/json-report-schema.md). This is a bounded trace-only profile, not universal OTLP or arbitrary vendor-exporter compatibility.
 
-## Finite v0.1 scope
+## Finite v1.0 release target
 
-Version 0.1 has a fixed release boundary:
+Version 1.0 stabilizes the already useful v0.1 workflow. Its release points are:
 
-- accept either one OTLP/HTTP JSON request object or a trace-only OTLP File Exporter JSONL stream;
-- compare traces and spans deterministically;
-- detect added spans, removed spans, error-state changes, and latency regressions that meet configurable relative and absolute thresholds;
-- redact common secret/personal-data attributes plus caller-supplied denylisted keys before evidence is built;
-- render equivalent terminal, versioned JSON, and standalone HTML reports;
-- ship a reusable least-privilege GitHub Action, a synthetic example application, and a deliberately regressed public pull request;
-- gate the release with useful unit, integration, race, and fuzz tests; and
-- publish versioned cross-platform binaries with checksums and a reproducible 45–60 second demonstration.
+- freeze the existing input, finding, CLI, Action, JSON, and public Go semantics for 1.x;
+- fail closed on empty, oversized, over-count, or over-deep captures;
+- make every report write and release artifact verifiably complete and identifiable;
+- validate the exact release checkout with essential, race, fuzz, CLI, Action, and cross-platform packaging gates; and
+- publish and independently verify `v1.0.0` only after those candidate checks pass.
 
-Database-shape analysis, general service/relationship rules, exhaustive OTLP compatibility, hosted services, telemetry collection, and source attribution do not block v0.1. The rationale is in [ADR 0002](docs/decisions/0002-v0.1-release-boundary.md); the [roadmap](ROADMAP.md) and [prioritized task backlog](docs/tasks.md) show the finite delivery sequence and honest implementation state.
+New database-shape or relationship rules, exhaustive OTLP compatibility, hosted services, telemetry collection, source attribution, a UI, plugins, package managers, signing, and containers do not block v1. The rationale is in [ADR 0003](docs/decisions/0003-v1-stability-boundary.md); the [roadmap](ROADMAP.md) shows the exact release gates, and the [backlog](docs/tasks.md) separates implemented candidate work from publication.
 
 ## Quick start
 
@@ -74,6 +75,7 @@ TraceDelta requires Go 1.26, the newest stable Go toolchain used by this reposit
 
 ```bash
 go test ./...
+go run ./cmd/tracedelta version
 go run ./cmd/tracedelta compare \
   --baseline testdata/baseline.json \
   --candidate testdata/candidate.json
@@ -140,7 +142,9 @@ The published [v0.1.0 release](https://github.com/ArinF1/TraceDelta/releases/tag
 sha256sum --check tracedelta_0.1.0_checksums.txt --ignore-missing
 ```
 
-Exact names, dry-run instructions, permissions, and the conservative release procedure are documented in [`docs/release-process.md`](docs/release-process.md). v0.1.0 is experimental and deliberately makes no signing, package-manager, SBOM, or container-image promise.
+Exact names, version-identity behavior, dry-run instructions, permissions, and the conservative release procedure are documented in [`docs/release-process.md`](docs/release-process.md). v0.1.0 remains the latest published version until the separate v1 publication task succeeds; neither line promises signing, package-manager, SBOM, or container-image distribution.
+
+The v1 candidate bundle also includes a checksum-verified license notice file for TraceDelta, Go, and its dependencies.
 
 ## Development
 
@@ -174,14 +178,14 @@ On Windows PowerShell 5.1, use the native bounded entry point. It runs formattin
 TraceDelta uses a staged local pipeline:
 
 ```text
-OTLP JSON -> parse -> normalize -> match -> diff -> report
+OTLP JSON -> parse -> redact -> normalize -> match -> diff -> report
 ```
 
-The current slice implements only the minimum of those stages needed for deterministic span comparison. Package boundaries preserve the complete pipeline without requiring a database, network service, or web application. Read [`docs/architecture.md`](docs/architecture.md) and [ADR 0001](docs/decisions/0001-initial-architecture.md) for the design and its tradeoffs.
+The v1 candidate implements only the minimum of those stages needed for deterministic span comparison. Package boundaries preserve the complete pipeline without requiring a database, network service, or web application. Read [`docs/architecture.md`](docs/architecture.md), [ADR 0001](docs/decisions/0001-initial-architecture.md), and [ADR 0003](docs/decisions/0003-v1-stability-boundary.md) for the design and compatibility tradeoffs.
 
 ## Project status
 
-TraceDelta v0.1.0 is published but remains experimental. Its documented v0.1 CLI, report, Action, and input-profile contracts are the supported release boundary; compatibility is not promised beyond that boundary or as a v1-stable API. Files under `docs/` distinguish current behavior from future work, which remains tracked rather than implied.
+TraceDelta v0.1.0 is published and remains the supported experimental release. This source tree implements the finite v1 candidate defined by TD-036 and ADR 0003, but v1 is not represented as published or supported until TD-037 completes the reviewed tag, artifact verification, changelog, and support-policy steps.
 
 The canonical Go module path is `github.com/ArinF1/TraceDelta`. Security reports should be sent privately to `tracedelta.security@gmail.com` as described in the [security policy](SECURITY.md).
 

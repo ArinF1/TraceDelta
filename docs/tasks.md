@@ -4,51 +4,71 @@ This is the execution backlog and status record. Work on one task at a time, nor
 
 ## Now
 
-No task is selected. Choose and record a post-v0.1 task explicitly before expanding scope.
+### TD-037 — Publish v1.0.0
+
+- **Status:** The maintainer approved public candidate validation and release after the hosted checks pass. Publication and independent artifact verification are pending.
+- **Description:** Review, tag, publish, and independently verify the completed v1.0.0 candidate without changing its reviewed source or artifacts.
+- **Acceptance criteria:** TD-036 is complete. The exact candidate commit passes the full release checklist. Compatibility/support documentation and changelog are finalized without claiming publication early. An annotated `v1.0.0` tag produces five version-identifying binaries, a license notice file, and their checksums. Every downloaded artifact verifies, and the supported-version policy is updated from the release commit.
+- **Relevant files:** `CHANGELOG.md`, `SECURITY.md`, `docs/release-process.md`, `docs/current-state.md`, GitHub release state
+- **Dependencies:** TD-036, explicit maintainer release approval
 
 ## Next
 
-There is no remaining v0.1 release gate.
+Complete the release before selecting a post-v1 implementation task.
 
-## After v0.1
+## After v1.0
 
-These tasks remain useful but do not block the first release.
+These tasks remain useful but do not block the v1 stability release.
 
 ### TD-009 — Compare database operation shapes safely
 
 - **Description:** Detect meaningful database system/operation/statement-shape changes without reporting bound values or sensitive literals.
 - **Acceptance criteria:** System, operation, table/collection, and predicate-shape cases are tested; literal-only changes do not produce leaked values; unsupported statement forms fail closed or emit an explicit limitation; privacy documentation matches behavior.
 - **Relevant files:** `internal/diff/`, `internal/normalize/`, `internal/model/`, `docs/privacy-and-security.md`
-- **Dependencies:** v0.1, separate prioritization
+- **Dependencies:** v1.0, separate prioritization
 
-### TD-017 — Improve ambiguity diagnostics beyond the v0.1 minimum
+### TD-017 — Improve ambiguity diagnostics beyond the v1 minimum
 
 - **Description:** Add configurable policy and richer diagnostics for uncertain trace/span matches without forcing misleading findings.
 - **Acceptance criteria:** Diagnostics list non-sensitive competing signals; policy is configurable and tested; deterministic behavior holds across reordered input; CLI and JSON distinguish ambiguity from parse failure.
 - **Relevant files:** `internal/match/`, `internal/report/`, `docs/trace-matching.md`
-- **Dependencies:** v0.1, separate prioritization
+- **Dependencies:** v1.0, separate prioritization
 
-### TD-019 — Characterize larger-input resource use
+### TD-019 — Characterize resource use beyond the v1 safety envelope
 
-- **Description:** Measure and further constrain parser/matcher behavior beyond the safe input bounds required for v0.1.
-- **Acceptance criteria:** Benchmarks use synthetic data; configurable size/depth/span limits fail with actionable errors; matching avoids accidental quadratic behavior for representative inputs; documented bounds are evidence-based.
+- **Description:** Measure capacity and algorithmic behavior beyond the finite byte/span/parent-depth defaults established by TD-036, without turning a local test-trace comparator into a production-scale trace backend.
+- **Acceptance criteria:** Benchmarks remain synthetic; profiles identify any matcher hotspot above the supported defaults; proposed bound increases include memory/CPU evidence and safe failure behavior; no default changes are made from invented scale requirements.
 - **Relevant files:** `internal/otlp/`, `internal/match/`, `pkg/tracedelta/`, `docs/privacy-and-security.md`
-- **Dependencies:** v0.1, separate prioritization
+- **Dependencies:** v1.0, observed need, separate prioritization
 
 ### TD-020 — Research evidence-based source attribution
 
 - **Description:** Explore linking findings to commit/source metadata explicitly present in telemetry, without guessing causality.
 - **Acceptance criteria:** A design note defines trusted inputs, uncertainty, privacy impact, and non-goals; a prototype remains opt-in/experimental; no public capability claim is made without tests and representative evidence.
 - **Relevant files:** `docs/decisions/`, `docs/product-spec.md`, future experimental package
-- **Dependencies:** v0.1, separate prioritization
+- **Dependencies:** v1.0, separate prioritization
 
 ## Completed
 
 ### TD-039 — Expose trace comparison over local MCP
 
-- **Outcome:** Added three typed, read-only stdio tools for trace comparison, redacted regression inspection, and the existing CLI gate.
-- **Acceptance checked:** Tests exercise the official SDK over in-memory and stdio transports, discover the schemas, and call all tools on synthetic fixtures. Handler tests cover stable ordering, bounds, invalid inputs, redaction, and distinct span identities. Codex, Claude Code, and Cursor setup is documented.
-- **Relevant files:** `cmd/tracedelta/`, `internal/compare/`, `internal/mcp/`, `internal/diff/`, `pkg/tracedelta/`, and [ADR 0004](decisions/0004-local-mcp.md).
+- **Outcome:** Added `tracedelta mcp` and three typed, read-only tools using the official Go SDK and shared comparison pipeline. Tool responses use mandatory redaction, bounded deterministic evidence, and actionable errors. The gate uses the CLI policy.
+- **Acceptance checked:** Handler tests cover comparison, inspection, and gate behavior, input failures, redaction, and limits. SDK in-memory tests cover schema discovery, fixture calls, wire redaction, and byte stability. A built-binary smoke verified all three tools over stdio. Native checks, race, lint, fuzz, generic CI, Action-entry, and release smokes passed. Agent setup and architecture are documented.
+- **Relevant files:** `cmd/tracedelta/`, `internal/compare/`, `internal/mcp/`, `internal/diff/`, `pkg/tracedelta/`, `README.md`, `AGENTS.md`, `docs/`
+
+### TD-038 — Demonstrate a measured MatterHarbor latency regression
+
+- **Scope:** Capture the pinned case-list API on fictional data with a local OpenTelemetry Collector. Reuse the released Action and preserve reports before enforcing the result in a manual workflow.
+- **Acceptance checked locally:** Two independent baseline requests passed. The slowed comparison reported only the case-list duration. A truncated capture produced tool error 2. Both completed comparisons produced HTML and JSON. Hosted execution and artifact upload await publication of the workflow.
+- **Relevant files:** [Demo and reproduction](../examples/matterharbor/README.md), [workflow](../.github/workflows/matterharbor-demo.yml)
+
+### TD-036 — Stabilize the v1.0 release candidate
+
+- **Description:** Promote the proven v0.1 comparison slice to a finite v1-stable contract without adding new analyzers, while closing the public-API, untrusted-input, report-write, artifact-identity, and exact-tag validation gaps that block an honest v1.
+- **Acceptance criteria:** An accepted ADR defines the 1.x compatibility boundary and explicit non-goals; `pkg/tracedelta` owns documented result/change types and constants verified from an external consumer package; each input is processed sequentially under documented configurable byte/span/parent-depth limits and zero-span captures fail closed; public writers detect short writes and safely render caller-constructed values; development and release binaries report their embedded version; the release workflow runs essential, race, fuzz, generic-CLI, and Action-entry checks on the exact checkout before publication; existing v0.1 fixtures and `tracedelta.report/v1` remain compatible; user, security, release, state, backlog, changelog, and session documentation agree; required Windows and release-candidate validation passes.
+- **Outcome:** Accepted ADR 0003 and stabilized the existing comparison slice without adding an analyzer or changing `tracedelta.report/v1`. The public package now owns its documented comparison/change contract and preserves the prior nil no-finding result; each input is prepared sequentially under configurable 32 MiB, 10,000-span, and 1,024-parent-link defaults while the existing 64-level attribute limit remains; empty captures fail closed; parent validation is iterative and span matching retains a ready frontier; all public writers detect short writes and text controls are escaped; binaries report an embedded version. Release automation now validates an exact annotated clean checkout, inspects all five artifacts for the version, rejects non-SemVer labels, rechecks the remote tag before publication, and marks prereleases. Final Windows, race, fuzz, generic-CLI, Action-entry, module, public-API, benchmark, YAML, shell, and five-target checksum/version gates passed.
+- **Relevant files:** `pkg/tracedelta/`, `internal/otlp/`, `internal/normalize/`, `internal/match/`, `internal/report/`, `cmd/tracedelta/`, `scripts/`, `.github/workflows/release.yml`, `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/`, `SECURITY.md`
+- **Dependencies:** v0.1
 
 ### TD-035 — Add a public Go API tour example
 
@@ -252,39 +272,39 @@ These tasks remain useful but do not block the first release.
 - **Relevant files:** GitHub repository settings, `.github/workflows/ci.yml`, `CHANGELOG.md`, `docs/current-state.md`, `docs/session-log.md`
 - **Dependencies:** TD-026, TD-027
 
-## Explicitly out of scope for v0.1
+## Explicitly out of scope for v1.0
 
 ### TD-021 — Hosted trace database or service
 
-- **Description:** Operating a multi-user backend, database, or managed trace-storage service is deferred beyond v0.1.
-- **Acceptance criteria:** No database/runtime service dependency enters v0.1; any future proposal requires a threat model, operating model, and ADR based on demonstrated local-tool need.
+- **Description:** Operating a multi-user backend, database, or managed trace-storage service is deferred beyond v1.
+- **Acceptance criteria:** No database/runtime service dependency enters v1; any future proposal requires a threat model, operating model, and ADR based on demonstrated local-tool need.
 - **Relevant files:** `docs/product-spec.md`, `docs/architecture.md`, `ROADMAP.md`
-- **Dependencies:** Reliable local v0.1 semantics and separate approval
+- **Dependencies:** Reliable local v1 semantics and separate approval
 
 ### TD-022 — Web dashboard or frontend application
 
-- **Description:** An interactive hosted/local web UI is deferred; v0.1 reports remain terminal, JSON, and standalone HTML artifacts.
-- **Acceptance criteria:** No frontend framework/server is added for v0.1; a future proposal must identify a workflow that standalone reports cannot satisfy.
+- **Description:** An interactive hosted/local web UI is deferred; v1 reports remain terminal, JSON, and standalone HTML artifacts.
+- **Acceptance criteria:** No frontend framework/server is added for v1; a future proposal must identify a workflow that standalone reports cannot satisfy.
 - **Relevant files:** `docs/product-spec.md`, `ROADMAP.md`
 - **Dependencies:** Phase 3 report completion and separate approval
 
 ### TD-023 — Application execution and telemetry collection
 
-- **Description:** Automatically building/running applications or operating an OpenTelemetry collector is outside the comparison tool's v0.1 boundary.
-- **Acceptance criteria:** v0.1 accepts user-supplied exports only; integration docs state the boundary; any future runner design treats untrusted code execution as a separate security product surface.
+- **Description:** Automatically building/running applications or operating an OpenTelemetry collector is outside the comparison tool's v1 boundary.
+- **Acceptance criteria:** v1 accepts user-supplied exports only; integration docs state the boundary; any future runner design treats untrusted code execution as a separate security product surface.
 - **Relevant files:** `docs/product-spec.md`, `docs/privacy-and-security.md`, `examples/`
 - **Dependencies:** Separate product/security decision
 
 ### TD-024 — Probabilistic or AI-generated findings
 
 - **Description:** Non-deterministic inference is deferred until deterministic semantic rules and evidence contracts are mature.
-- **Acceptance criteria:** v0.1 findings remain deterministic and rule/evidence based; future experiments cannot affect default exit policy without an explicit ADR and validation plan.
+- **Acceptance criteria:** v1 findings remain deterministic and rule/evidence based; future experiments cannot affect default exit policy without an explicit ADR and validation plan.
 - **Relevant files:** `docs/architecture.md`, `docs/product-spec.md`, future ADR
 - **Dependencies:** Phase 2 completion and separate approval
 
 ### TD-025 — Metrics and log comparison
 
-- **Description:** Comparing OpenTelemetry metrics or logs is outside the v0.1 trace-focused scope.
-- **Acceptance criteria:** No metrics/log parser or diff rules are added in v0.1; future scope requires separate product requirements and domain models rather than overloading trace concepts.
+- **Description:** Comparing OpenTelemetry metrics or logs is outside the v1 trace-focused scope.
+- **Acceptance criteria:** No metrics/log parser or diff rules are added in v1; future scope requires separate product requirements and domain models rather than overloading trace concepts.
 - **Relevant files:** `docs/product-spec.md`, `ROADMAP.md`
-- **Dependencies:** Trace v0.1 completion and separate approval
+- **Dependencies:** Trace v1 completion and separate approval

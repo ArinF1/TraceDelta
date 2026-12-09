@@ -44,8 +44,12 @@ func WriteHTML(w io.Writer, result diff.Result, metadata Metadata) error {
 	if err := tmpl.Execute(&output, report); err != nil {
 		return fmt.Errorf("encode HTML report: %w", err)
 	}
-	if _, err := w.Write(output.Bytes()); err != nil {
+	written, err := w.Write(output.Bytes())
+	if err != nil {
 		return fmt.Errorf("write HTML report: %w", err)
+	}
+	if written != output.Len() {
+		return fmt.Errorf("write HTML report: %w", io.ErrShortWrite)
 	}
 	return nil
 }

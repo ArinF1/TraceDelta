@@ -46,4 +46,10 @@ The complete [pull-request workflow example](../examples/github-action/compare.y
 
 No differences and behavioral differences both complete the Action step so callers can upload the terminal text, JSON, and standalone HTML reports; inspect `exit-code` and fail the later policy gate on `1`. A tool/input failure writes `outcome=error` and `exit-code=2`, then fails the Action step. Use `continue-on-error: true` on the Action and an `if: always()` gate, as the full example does, to distinguish it from regression `1`. Upload reports only when the output code is `0` or `1`; exit `2` preserves no report.
 
+The source candidate for v1 also treats empty captures and inputs outside the
+CLI's 32 MiB/10,000-span/64-attribute-depth/1,024-parent-link envelope as
+tool/input failures. This is intentional: a broken capture must not appear as a
+passing comparison. The documented `v0.1.0` Action remains the latest
+published ref until the separate v1 release task succeeds.
+
 Paths and attribute keys are passed through shell arrays rather than evaluated as shell source. Treat source traces and generated reports as sensitive despite built-in redaction: use synthetic or sanitized artifacts, short retention, and restricted artifact access, and never print their contents into the job log.

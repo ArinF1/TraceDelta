@@ -10,6 +10,38 @@ import (
 	"time"
 )
 
+func TestRunVersion(t *testing.T) {
+	for _, args := range [][]string{{"version"}, {"--version"}} {
+		var stdout strings.Builder
+		var stderr strings.Builder
+		code := run(args, &stdout, &stderr)
+		if code != exitNoDifferences {
+			t.Errorf("run(%v) code = %d, want %d", args, code, exitNoDifferences)
+		}
+		if got, want := stdout.String(), "tracedelta dev\n"; got != want {
+			t.Errorf("run(%v) stdout = %q, want %q", args, got, want)
+		}
+		if stderr.Len() != 0 {
+			t.Errorf("run(%v) stderr = %q, want empty", args, stderr.String())
+		}
+	}
+}
+
+func TestRunVersionRejectsArguments(t *testing.T) {
+	var stdout strings.Builder
+	var stderr strings.Builder
+	code := run([]string{"version", "extra"}, &stdout, &stderr)
+	if code != exitUsageError {
+		t.Errorf("run(version extra) code = %d, want %d", code, exitUsageError)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("run(version extra) stdout = %q, want empty", stdout.String())
+	}
+	if got := stderr.String(); !strings.Contains(got, "version does not accept arguments") {
+		t.Errorf("run(version extra) stderr = %q, want argument error", got)
+	}
+}
+
 func TestRunCompareExitCodes(t *testing.T) {
 	baseline := fixturePath(t, "baseline.json")
 	candidate := fixturePath(t, "candidate.json")
@@ -366,6 +398,34 @@ func TestRunCompareReportsMalformedInput(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "parse baseline traces: decode OTLP JSON") {
 		t.Fatalf("run() stderr = %q, want helpful baseline parse error", stderr.String())
+	}
+}
+
+func TestRunCompareRejectsEmptyCaptureWithoutReport(t *testing.T) {
+	directory := t.TempDir()
+	empty := filepath.Join(directory, "empty.json")
+	output := filepath.Join(directory, "report.json")
+	if err := os.WriteFile(empty, []byte(`{"resourceSpans":[]}`), 0o600); err != nil {
+		t.Fatalf("write empty capture: %v", err)
+	}
+
+	var stdout strings.Builder
+	var stderr strings.Builder
+	code := run([]string{
+		"compare",
+		"--baseline", empty,
+		"--candidate", fixturePath(t, "candidate.json"),
+		"--format", "json",
+		"--output", output,
+	}, &stdout, &stderr)
+	if code != exitUsageError {
+		t.Fatalf("run() code = %d, want %d", code, exitUsageError)
+	}
+	if !strings.Contains(stderr.String(), "parse baseline traces: input contains no spans") {
+		t.Fatalf("run() stderr = %q, want empty-capture error", stderr.String())
+	}
+	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("empty capture created report: err=%v", err)
 	}
 }
 

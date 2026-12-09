@@ -1,0 +1,7 @@
+--- a/src/MatterHarbor.Api/Program.cs
++++ b/src/MatterHarbor.Api/Program.cs
+@@ -192,3 +192,4 @@
+ {
++    await Task.Delay(TimeSpan.FromMilliseconds(1000), cancellationToken);
+     var result = await service.ListAsync(context.User.GetMatterHarborUser(), page, pageSize, cancellationToken);
+     return Results.Ok(result);

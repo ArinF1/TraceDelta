@@ -8,9 +8,9 @@ Trace matching now runs before span matching. It groups normalized traces by the
 
 Each trace pair records the non-sensitive signal categories that justified it plus the structural-overlap count; trace-derived attribute values are not copied into evidence. Groups present on only one side become added or removed traces. If multiple candidates remain indistinguishable, matching returns a typed ambiguity error with counts and signal categories rather than guessing or exposing trace values.
 
-Span matching runs separately inside each matched trace. It pairs roots and external-parent spans by semantic identity and top-level relationship, then walks descendants using the already matched parent as context. Semantic identity is service/name/kind plus the fixed safe attribute projection; status and duration remain diff evidence rather than identity. Repeated siblings with distinct normalized start ranks pair by exact rank or deterministic sibling order. Candidate spans are marked used and cannot appear in two pairs.
+Span matching runs separately inside each matched trace. It pairs roots and external-parent spans by semantic identity and top-level relationship, then advances a retained ready frontier containing children of the parent pairs just established. This preserves matched-parent context without rescanning every span for every graph level. Semantic identity is service/name/kind plus the fixed safe attribute projection; status and duration remain diff evidence rather than identity. Repeated siblings with distinct normalized start ranks pair by exact rank or deterministic sibling order. Candidate spans are marked used and cannot appear in two pairs.
 
-After parent-aware matching stops, a unique semantic span may pair through an explicit relationship-change fallback. This avoids fabricating an added/removed pair when only its parent changed; relationship changes themselves are outside the v0.1 finding set. Every span left in an unmatched trace or unmatched inside a paired trace becomes added or removed.
+After parent-aware matching stops, a unique semantic span may pair through an explicit relationship-change fallback. This avoids fabricating an added/removed pair when only its parent changed; relationship changes themselves are outside the v1 finding set. Every span left in an unmatched trace or unmatched inside a paired trace becomes added or removed.
 
 Indistinguishable duplicate siblings return a typed error containing counts and signal categories only. Generated IDs, trace-derived names, and attribute values do not appear in ambiguity diagnostics.
 
@@ -42,7 +42,7 @@ Parent-child structure prevents two identically named spans under different pare
 
 ## Stable attributes
 
-Only attributes in the fixed, documented safe evidence set influence v0.1 matching. The set is limited to normalized HTTP route/method and RPC service/method. A string `error.type` is retained separately as comparison evidence and never participates in trace/span identity. Database, messaging, and application-defined matching attributes are deferred until their privacy and stability contracts are justified.
+Only attributes in the fixed, documented safe evidence set influence v1 matching. The set is limited to normalized HTTP route/method and RPC service/method. A string `error.type` is retained separately as comparison evidence and never participates in trace/span identity. Database, messaging, and application-defined matching attributes are deferred until their privacy and stability contracts are justified.
 
 Values such as request IDs, user/customer IDs, tokens, timestamps, random message IDs, raw SQL parameters, and high-cardinality URLs are not matching defaults. Built-in and caller-supplied deny rules run before normalization and take precedence over the fixed safe evidence set; denied values therefore cannot enter match keys or evidence.
 
@@ -60,7 +60,7 @@ A score is an implementation detail unless it can be explained. Reports should p
 
 ## Ambiguity and unmatched items
 
-When trace or span candidates remain indistinguishable after supported signals, TraceDelta returns a typed comparison error. The current diagnostic reports only baseline/candidate counts and the safe signal categories considered. Configurable ambiguity policy and richer diagnostics remain after v0.1 under TD-017.
+When trace or span candidates remain indistinguishable after supported signals, TraceDelta returns a typed comparison error. The current diagnostic reports only baseline/candidate counts and the safe signal categories considered. Configurable ambiguity policy and richer diagnostics remain after v1 under TD-017.
 
 Items with no credible candidate become added or removed at the appropriate trace/span level. A low-confidence forced match is worse than an honest unmatched result because it can fabricate status, latency, or relationship changes.
 

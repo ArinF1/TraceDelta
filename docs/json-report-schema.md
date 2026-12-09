@@ -67,7 +67,8 @@ Every finding has the same shape:
 - `field` is empty for added/removed spans, otherwise `status`, `error.type`,
   or `duration`.
 - `span` contains only the safe normalized name, service name, and
-  deterministic occurrence.
+  deterministic occurrence. `occurrence` is stable within one comparison's
+  canonical ordering; it is not a durable identifier across unrelated reports.
 - `before.present` and `after.present` distinguish missing evidence from a
   present empty string. Added/removed findings have both set to false.
 - `durationThreshold.present` is true only for duration findings. Its relative
@@ -82,8 +83,13 @@ attributes. Encoding uses Go's JSON encoder, including escaping control and
 HTML-significant characters. This reduces accidental disclosure but does not
 make span/service names or input paths anonymous.
 
-The complete document is buffered before it is written, so an encoding error
-does not leave a partial report. Consumers should require the schema identifier
-they understand and may ignore additional fields within v1. Removing or
-changing the meaning/type of an existing v1 field requires a new schema major
-identifier and release documentation.
+The complete document is buffered before it is written, and a nil-error short
+write is rejected, so callers are not told that a truncated report succeeded.
+Consumers should require the schema identifier they understand and may ignore
+additional fields within schema v1. Removing or changing the meaning/type of an
+existing v1 field requires a new schema major identifier and release
+documentation.
+
+TraceDelta product v1 retains `tracedelta.report/v1`; product and report-schema
+versions are independent. JSON whitespace is not a compatibility promise, but
+field names, types, meanings, finding order, and result policy are.

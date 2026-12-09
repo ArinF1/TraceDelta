@@ -26,6 +26,8 @@ const (
 	exitUsageError    = 2
 )
 
+var version = "dev"
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -48,11 +50,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 			writeError(stderr, errors.New("mcp does not accept arguments; use tracedelta mcp --help"))
 			return exitUsageError
 		default:
-			if err := tracemcp.Run(context.Background(), "dev", stderr); err != nil {
+			if err := tracemcp.Run(context.Background(), version, stderr); err != nil {
 				writeError(stderr, fmt.Errorf("MCP server: %w", err))
 				return exitUsageError
 			}
 		}
+		return exitNoDifferences
+	case "version", "--version":
+		if len(args) != 1 {
+			writeError(stderr, errors.New("version does not accept arguments"))
+			return exitUsageError
+		}
+		_, _ = fmt.Fprintf(stdout, "tracedelta %s\n", version)
 		return exitNoDifferences
 	case "help", "-h", "--help":
 		writeRootUsage(stdout)
@@ -289,6 +298,7 @@ func writeRootUsage(w io.Writer) {
 	fprintln(w, "Commands:")
 	fprintln(w, "  compare   Compare baseline and candidate OTLP JSON trace files")
 	fprintln(w, "  mcp       Serve read-only trace tools over stdio")
+	fprintln(w, "  version   Print the TraceDelta version")
 }
 
 func writeCompareUsage(w io.Writer, flags *flag.FlagSet) {

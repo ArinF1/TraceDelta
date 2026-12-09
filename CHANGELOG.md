@@ -2,13 +2,37 @@
 
 All notable changes to TraceDelta will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases follow [Semantic Versioning](https://semver.org/) within the documented pre-v1 compatibility policy.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases follow [Semantic Versioning](https://semver.org/) within the documented compatibility policy.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-09
 
 ### Added
 
 - Local stdio MCP tools for trace comparison, redacted regression inspection, and the existing CI gate.
+- A finite v1.0 stability contract that keeps the proven v0.1 input, finding, CLI, Action, and `tracedelta.report/v1` semantics while explicitly deferring new analyzers and distribution formats.
+- Public-owned Go comparison/change types and constants, typed input safety limits, external-consumer contract coverage, and `version`/`--version` binary identity.
+- Default per-input limits of 32 MiB, 10,000 aggregate spans, and 1,024 parent links, retaining the existing 64-level nested-attribute bound.
+- Synthetic parser and deep-parent matching benchmarks plus exact/over-limit tests.
+- A local MatterHarbor replay using fictional case data that exercises OpenTelemetry capture and reports a measured HTTP latency regression.
+
+### Changed
+
+- Empty baseline or candidate captures now fail instead of returning a passing no-difference result.
+- Baseline and candidate now complete parse, redaction, and normalization sequentially; parent-aware span matching uses a retained ready frontier rather than repeated full-span scans.
+- Text, JSON, and HTML writers now reject short writes, and text output escapes caller-constructed finding values.
+- Release binaries embed the full requested version label; all five artifacts are inspected for it; release labels reject non-SemVer spellings; and the release workflow requires an exact annotated tag, runs essential, race, fuzz, generic-CLI, and Action-entry checks, rejects validation-created worktree changes, rechecks the remote tag, and marks prerelease tags before publication.
+- The release workflow resolves the latest Go 1.26 patch before validation and packaging.
+- Release bundles include a checksum-verified file with TraceDelta, Go, and third-party license notices.
+
+### Security
+
+- Updated the indirect `golang.org/x/sys` dependency to v0.44.0 for the Windows fix. [GO-2026-5024](https://pkg.go.dev/vuln/GO-2026-5024)
+
+### Compatibility
+
+- The existing OTLP profile, comparison defaults, finding semantics/order, CLI exit meanings, Action contract, and `tracedelta.report/v1` field meanings remain the v1 candidate boundary. Human text/HTML presentation, diagnostic prose, and JSON whitespace are not byte-stable APIs.
 
 ## [0.1.0] - 2026-07-21
 
@@ -52,5 +76,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Universal OTLP/vendor-exporter coverage, CLI normalization buckets, configuration files, arbitrary evidence/rule policy, and pull-request comment/check APIs are not implemented.
 - v0.1.0 does not provide signing, package-manager publication, an SBOM, or a container image.
 
-[Unreleased]: https://github.com/ArinF1/TraceDelta/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ArinF1/TraceDelta/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ArinF1/TraceDelta/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/ArinF1/TraceDelta/releases/tag/v0.1.0
