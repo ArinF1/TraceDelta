@@ -4,17 +4,11 @@ This is the execution backlog and status record. Work on one task at a time, nor
 
 ## Now
 
-### TD-037 — Publish v1.0.0
-
-- **Status:** The maintainer approved public candidate validation and release after the hosted checks pass. Publication and independent artifact verification are pending.
-- **Description:** Review, tag, publish, and independently verify the completed v1.0.0 candidate without changing its reviewed source or artifacts.
-- **Acceptance criteria:** TD-036 is complete. The exact candidate commit passes the full release checklist. Compatibility/support documentation and changelog are finalized without claiming publication early. An annotated `v1.0.0` tag produces five version-identifying binaries, a license notice file, and their checksums. Every downloaded artifact verifies, and the supported-version policy is updated from the release commit.
-- **Relevant files:** `CHANGELOG.md`, `SECURITY.md`, `docs/release-process.md`, `docs/current-state.md`, GitHub release state
-- **Dependencies:** TD-036, explicit maintainer release approval
+No implementation task is selected.
 
 ## Next
 
-Complete the release before selecting a post-v1 implementation task.
+Select one post-v1 task for implementation.
 
 ## After v1.0
 
@@ -49,6 +43,11 @@ These tasks remain useful but do not block the v1 stability release.
 - **Dependencies:** v1.0, separate prioritization
 
 ## Completed
+
+### TD-037 — Publish v1.0.0
+
+- **Outcome:** The approved candidate commit `c0e0047` passed GitHub CI and the hosted release rehearsal. PR #16 merged the verified tree, and the annotated `v1.0.0` tag points to the tested commit. The release workflow published five version-identifying binaries, a license notice file, and their checksum manifest. [Release](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0)
+- **Acceptance checked:** Independent downloads verified all six SHA-256 entries and all five embedded version labels. The published Windows binary reported `tracedelta v1.0.0` and passed baseline self-comparison. The changelog and support policy record 1.x.
 
 ### TD-039 — Expose trace comparison over local MCP
 

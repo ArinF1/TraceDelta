@@ -1,6 +1,6 @@
 # Release process
 
-TraceDelta v0.1.0 was published on 2026-07-21 and remains the latest release while the v1 candidate is reviewed. The release workflow performs a read-only five-target dry run when manually dispatched and publishes only for pushed `v*` tags. Before packaging, the exact checkout must pass essential, race, fuzz, generic-CLI, and Action-entry validation. Its build job has `contents: read`; only the tag-gated publish job receives `contents: write`.
+TraceDelta v1.0.0 was published on 2026-12-09. The release workflow performs a read-only five-target dry run when manually dispatched and publishes for pushed `v*` tags. Before packaging, the exact checkout must pass essential, race, fuzz, generic CLI, and Action entry-point validation. Its build job has `contents: read`. The tag-gated publish job receives `contents: write`.
 
 Each release run resolves the latest Go 1.26 patch before validation and packaging so it picks up toolchain and standard library security fixes.
 
@@ -27,7 +27,7 @@ Run the exact five-target build locally with `make test-release-smoke`, or manua
 
 ## Versioning
 
-The repository uses Semantic Versioning tags. The current published line is `v0.1.0`; ADR 0003 defines the compatibility promise that begins with the future `v1.0.0` tag:
+The repository uses Semantic Versioning tags. The `v1.0.0` tag begins the 1.x compatibility contract defined by ADR 0003.
 
 - the documented input, CLI, Action, JSON, and public Go semantics remain backward compatible throughout 1.x;
 - new default findings or evidence keys are opt-in because they can change CI outcomes;

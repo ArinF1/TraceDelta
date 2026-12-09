@@ -250,3 +250,8 @@ Use this shape:
 
 - **Scope:** The maintainer approved public validation and publication after hosted checks pass. Prepared the dated v1 changelog and retained the v0.1 support policy pending artifact verification.
 - **Validation:** The locally reconciled candidate `94b9b45` passed the clean Linux release rehearsal and the Windows native check on Go 1.26.12. GitHub rejected the first push with `GH007` because it would expose a private address in commit metadata. Prepared a fresh public commit from the same verified source with release-documentation updates and GitHub's noreply identity, while preserving the original local history.
+
+## 2026-12-09 — Publish and verify TraceDelta v1.0.0
+
+- **Outcome:** PR #16 merged the v1 source into `main`. The user-approved annotated tag points to the exact hosted-tested commit `c0e0047`. GitHub publication run 48313650411 succeeded and GitHub lists v1.0.0 as the latest stable release.
+- **Validation:** Candidate push and PR CI and the manual release rehearsal passed. Independently downloaded both the rehearsal bundle and the public bundle, verified their six SHA-256 entries and all five binary version labels, and ran the Windows version and baseline self-comparison against each. Finalized the README, current state, and supported-version policy.

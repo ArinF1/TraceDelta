@@ -4,7 +4,7 @@ Last updated: 2026-12-09
 
 ## Current version
 
-`v0.1.0` — latest published experimental release. This source tree implements the finite v1.0 candidate from TD-036 and ADR 0003, but v1 is not published or supported until TD-037 completes the reviewed `v1.0.0` tag and independent artifact verification.
+`v1.0.0` — current stable release, published and independently verified on 2026-12-09. [GitHub Release](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0)
 
 The repository uses Go 1.26, the newest stable Go version available when the project was initialized. Its canonical module path is `github.com/ArinF1/TraceDelta`.
 
@@ -34,7 +34,7 @@ The repository uses Go 1.26, the newest stable Go version available when the pro
 - `pkg/tracedelta` owns documented `Comparison`, `Change`, `ChangeKind`, `ChangeField`, constants, limits, and methods; an external consumer test exercises only the public import path.
 - A reusable composite GitHub Action builds TraceDelta from its pinned Action source, accepts caller-supplied artifacts plus finite latency/redaction inputs, exposes structured outcome/report outputs, and preserves reports for completed exit `0`/`1` comparisons while failing tool/input exit `2` without partial artifacts.
 - A deterministic synthetic example application emits OTLP/HTTP JSON without services or secrets. Its pull-request workflow regenerates exact base/candidate artifacts, uses the trusted base Action, and public draft PR #7 demonstrates the four v0.1 finding categories while retaining text, JSON, and HTML reports.
-- The [MatterHarbor demo](../examples/matterharbor/README.md) captures the real case-list server span and its PostgreSQL child. In the verified local replay, the v0.1.0 Action entry point returned comparison code 0 for the control and 1 for the delayed handler (6.71 ms baseline, 1,016.55 ms candidate). Truncated OTLP returned 2. The manual workflow passed actionlint. Hosted execution and artifact upload remain unverified because the workflow is local.
+- The [MatterHarbor demo](../examples/matterharbor/README.md) captures the real case-list server span and its PostgreSQL child. In the verified local replay, the v0.1.0 Action entry point returned comparison code 0 for the control and 1 for the delayed handler (6.71 ms baseline, 1,016.55 ms candidate). Truncated OTLP returned 2. The manual workflow passed actionlint. Hosted execution and artifact upload remain unverified for this demo.
 - A separate public Go API tour starts a temporary loopback fixture server, fetches bounded deterministic synthetic snapshots, demonstrates every exported `pkg/tracedelta` function plus typed comparison data, and writes inspectable text, JSON, and HTML artifacts into a caller-selected new directory.
 - Focused fuzz targets cover arbitrary parser input, trace-order-independent matcher output, and terminal/JSON/HTML reporter escaping. CI runs bounded fuzz smoke plus actual composite-Action pass, regression, and tool-error paths with cross-format outcome checks.
 - The published v0.1.0 GitHub Release contains five `CGO_ENABLED=0` Linux/macOS/Windows binaries and a SHA-256 manifest. The tag workflow builds once in a read-only job, verifies the bundle before and after transfer, and grants write permission only to its tag-gated publish job.
@@ -91,13 +91,15 @@ The repository uses Go 1.26, the newest stable Go version available when the pro
 
 ## Latest validation record
 
+TD-037 published `v1.0.0` at `c0e0047` on 2026-12-09. GitHub CI and the hosted rehearsal passed for the exact commit before tagging. The publication run verified the annotated tag, tested the clean checkout, built all five targets, and re-verified the checksum manifest before publishing. Independent downloads verified all five binary checksums and version labels plus the license notice checksum. The published Windows binary reported `tracedelta v1.0.0` and passed a synthetic baseline self-comparison. [Release workflow](https://github.com/ArinF1/TraceDelta/actions/runs/48313650411)
+
 On 2026-12-09, the initial Windows check failed three existing API-tour tests because the restricted sandbox denied TCP loopback (`connectex: An attempt was made to access a socket in a way forbidden by its access permissions.`). The check ended with `go test failed with exit code 1.` The same check passed with loopback access.
 
 The first Linux release rehearsal on Go 1.26.12 passed the essential, race, fuzz, generic CLI, Action entry-point, and five-target packaging checks. The dry run verified six SHA-256 entries for the five binaries and the added license notice file. Before the dependency update, `govulncheck` found an advisory at module level for `golang.org/x/sys` v0.41.0 and zero reachable vulnerabilities. The candidate now uses fixed v0.44.0. [Go advisory GO-2026-5024](https://pkg.go.dev/vuln/GO-2026-5024)
 
 After the dependency update, `go mod tidy`, `go mod verify`, and the repository-native `./scripts/check.ps1` passed with Go 1.26.12 on Windows. The native gate checked formatting, 11 test packages, vet, and the CLI build. Both changed shell scripts passed Bash syntax checks, and actionlint 1.7.12 passed on the release workflow.
 
-A clean Linux clone of local candidate `96b4d3f` passed `make clean`, `bash ./scripts/check.sh`, `go test -race -count=1 ./...`, `bash ./scripts/fuzz-smoke.sh`, `go mod tidy -diff`, `go mod verify`, the generic CLI and Action entry-point smokes, `make run-example`, and `bash ./scripts/build-release.smoke.sh` with Go 1.26.12. `govulncheck` reported no findings on Windows and Linux after the dependency update. The candidate then incorporated the current GitHub `main` workflow pins and the same-name, different-kind MCP test. The targeted test, Windows native gate, and actionlint passed again after that integration. GitHub CI passed for `main` at `ea3a6f4`. The candidate and its MatterHarbor demo remain local at the maintainer's request. [GitHub main CI](https://github.com/ArinF1/TraceDelta/actions/runs/46290124593)
+A clean Linux clone of local candidate `96b4d3f` passed `make clean`, `bash ./scripts/check.sh`, `go test -race -count=1 ./...`, `bash ./scripts/fuzz-smoke.sh`, `go mod tidy -diff`, `go mod verify`, the generic CLI and Action entry-point smokes, `make run-example`, and `bash ./scripts/build-release.smoke.sh` with Go 1.26.12. `govulncheck` reported no findings on Windows and Linux after the dependency update. The candidate then incorporated the current GitHub `main` workflow pins and the same-name, different-kind MCP test. The targeted test, Windows native gate, and actionlint passed again after that integration. GitHub CI passed for `main` at `ea3a6f4`. [GitHub main CI](https://github.com/ArinF1/TraceDelta/actions/runs/46290124593)
 
 Validated on 2026-11-29 through TD-039. The pre-change sandboxed Windows gate failed three existing API-tour tests with `connectex: An attempt was made to access a socket in a way forbidden by its access permissions.` and ended with `go test failed with exit code 1.` The final Windows gate with loopback access passed formatting, the full Go test suite, vet, and the CLI build. The full race suite, configured golangci-lint, and module verification passed.
 
@@ -150,4 +152,4 @@ The recurring `Script running with cell ID ...` status was the automation layer 
 
 ## Next recommended task
 
-TD-037 is in pre-publication validation. The release workflow checks for the latest Go 1.26 patch and packages five binaries plus a checksum-verified license notice file. The maintainer approved publication after the hosted candidate checks pass. After those checks, create the annotated `v1.0.0` tag, independently verify the published artifacts and version identities, and update the support policy.
+The stable release is published. Select post-v1 work from the [prioritized backlog](tasks.md).

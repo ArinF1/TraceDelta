@@ -4,10 +4,11 @@ TraceDelta processes observability data, which may contain credentials, tokens, 
 
 ## Supported versions
 
-TraceDelta's currently published supported line is v0.1. Security fixes are made on the default branch and, when warranted, released on that line. Source changes preparing v1 do not make v1 a supported release until `v1.0.0` is reviewed, tagged, published, and added to this table.
+TraceDelta's current stable line is v1. Security fixes are made on the default branch and released on the supported lines when warranted.
 
 | Version | Supported |
 | --- | --- |
+| 1.x | Yes |
 | 0.1.x | Yes |
 | Earlier/unreleased revisions | No |
 
