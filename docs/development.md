@@ -20,6 +20,7 @@ go mod download
 go test ./...
 go vet ./...
 go build ./cmd/tracedelta
+go run ./cmd/tracedelta version
 ```
 
 Run existing tests before changing code. If the starting state fails, record the exact failure before attempting a task so it is not confused with a regression.
@@ -108,6 +109,15 @@ bash ./scripts/fuzz-smoke.sh
 
 It fuzzes arbitrary parser bytes, trace-order-independent matching, and cross-format reporter escaping for two seconds each. A fuzz failure writes a reproducible corpus entry through the normal Go fuzz mechanism; investigate and retain a minimal synthetic regression seed. Longer fuzz campaigns are useful before releases but are not a substitute for the exact bounded CI gate.
 
+Resource-safety benchmarks are synthetic and make no wall-clock assertion:
+
+```bash
+go test -run '^$' -bench BenchmarkParseSyntheticSpans -benchmem ./internal/otlp
+go test -run '^$' -bench BenchmarkPairSpansReadyFrontier -benchmem ./internal/match
+```
+
+The parser cases cover 1,000 and the default maximum 10,000 spans. Matcher cases cover deep chains through the 1,024-parent default and a wide 10,000-span trace. Record the toolchain, machine, and results when changing a v1 resource default; benchmark timings are evidence, not portable pass/fail thresholds.
+
 ## Running the example and checking its exit
 
 The included comparison contains differences and should exit `1`:
@@ -141,3 +151,5 @@ When adding a flag, format, finding kind, configuration key, or public Go symbol
 - update `CHANGELOG.md` under **Unreleased**;
 - update project state/tasks; and
 - create an ADR if the decision constrains multiple stages or future compatibility.
+
+For the 1.x line, a new default finding or evidence key is not a routine addition: it can change an existing CI exit from `0` to `1`, so it must be opt-in or wait for a new major version. External-package tests under `pkg/tracedelta` lock the public consumer surface without importing internals.

@@ -4,7 +4,7 @@ OpenTelemetry traces can contain credentials, session tokens, personal informati
 
 ## Local-first processing
 
-TraceDelta's v0.1 design reads local files and produces local/stdout reports. It does not require a hosted service, remote database, analytics endpoint, or network upload. Local-first reduces exposure; it does not make unsafe files harmless. Users remain responsible for filesystem permissions, CI logs, retained artifacts, and who can read generated reports.
+TraceDelta reads local files and produces local/stdout reports. It does not require a hosted service, remote database, analytics endpoint, or network upload. Local-first reduces exposure; it does not make unsafe files harmless. Users remain responsible for filesystem permissions, CI logs, retained artifacts, and who can read generated reports.
 
 No future network behavior should be introduced silently. Any integration that transmits trace-derived data requires an explicit architecture/security decision, opt-in behavior, destination documentation, and tests.
 
@@ -49,6 +49,14 @@ Run the stdio server for a trusted local client. It opens regular files with the
 
 Each tool goes through the built-in attribute redaction stage. A tool's optional JSON denylist can only remove additional keys. The MCP projection omits resource and scope attributes and derived service names, shows only fixed HTTP method values, and masks other projected attribute values. It also masks `error.type` values and omits raw parser errors because those can contain trace-derived fields.
 
+## Resource safety
+
+Baseline and candidate are untrusted inputs. The public defaults allow no more than 32 MiB, 10,000 aggregate spans, 64 nested attribute-value levels, and 1,024 parent links in one trace. The shared parser reads at most the byte limit plus one detection byte and counts spans across the complete JSONL stream before normalization or matching. Each side completes parse, redaction, and normalization before the other side begins, reducing peak retention.
+
+Typed Go callers may use positive byte, span, and parent-depth overrides. Zero uses the safe defaults, and negative values fail before any input is read. Raising a limit accepts a deliberate increase in memory, CPU, and recursion exposure; CLI callers use the fixed defaults. These are safety limits for representative test traces, not capacity claims for arbitrary production exports.
+
+A syntactically valid input with no spans fails comparison. This prevents a broken or missing capture step from appearing as a successful no-difference result. Limit and empty-capture diagnostics identify the baseline/candidate role and violated bound without rendering span or attribute values.
+
 ## Threat model
 
 TraceDelta should assume:
@@ -60,7 +68,7 @@ TraceDelta should assume:
 - configuration can accidentally broaden data exposure; and
 - pull requests, especially from forks, may control fixtures or command arguments without being trusted with repository secrets.
 
-Mitigations include strict typed parsing, bounded resource use, contextual but non-dumping errors, terminal-safe rendering, HTML escaping, JSON encoding through standard libraries, fail-closed filtering, safe output-file behavior, least-privilege CI permissions, and comprehensive adversarial tests. Some mitigations are planned and must not be represented as implemented until tested.
+Mitigations include strict typed parsing, finite byte/span/attribute-depth/parent-depth limits, fail-closed empty-capture handling, contextual but non-dumping errors, terminal-safe rendering, HTML escaping, JSON encoding through standard libraries, short-write detection, safe output-file behavior, least-privilege CI permissions, and adversarial tests. Matching time within explicitly raised limits and arbitrary sensitive values under unknown keys remain caller-managed residual risks.
 
 TraceDelta does not protect a compromised machine, malicious Go toolchain, or already-exposed trace artifact. It also cannot determine whether a custom attribute is personal data without user policy.
 
@@ -71,7 +79,8 @@ TraceDelta does not protect a compromised machine, malicious Go toolchain, or al
 - Use short artifact retention and restricted access where the CI platform permits it.
 - Do not echo entire input files on failure.
 - Treat exit code `1` as a behavioral result and `2` as a tool/input failure; neither justifies dumping raw traces.
-- Give the reusable GitHub Action read-only repository permissions and no secrets by default. v0.1 uses normal job summaries and artifacts rather than calling pull-request comment/check APIs.
+- Treat an empty or over-limit capture as a failed telemetry job; do not replace it with an empty fixture or disable bounds merely to make the comparison pass.
+- Give the reusable GitHub Action read-only repository permissions and no secrets by default. The Action uses normal job summaries and artifacts rather than calling pull-request comment/check APIs.
 - Prefer `--output` for report artifacts so trace-derived content is not echoed into logs. Existing files are not replaced without `--force`, and neither input trace can be selected as the output target.
 - The generic CI wrapper writes only to a newly created report directory, logs only status and artifact paths, preserves reports only for completed exit `0`/`1` comparisons, and removes partial reports on exit `2`. Configure artifact upload to run after exit `1`, but never print the input or report contents as a debugging shortcut.
 - Pin the reusable Action to a versioned ref, grant only `contents: read`, disable persisted checkout credentials, and use `pull_request` rather than privileged `pull_request_target` for untrusted forks. The Action builds only its pinned `github.action_path`, passes values through shell arrays, and requires no secret; caller-controlled trace generation remains untrusted code.

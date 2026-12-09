@@ -9,7 +9,7 @@ on:
       version:
         description: Version label used only for a non-publishing dry run.
         required: true
-        default: v0.1.0-test
+        default: v1.0.0-test
 
 permissions:
   contents: read
@@ -30,12 +30,58 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Verify exact annotated release tag
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag_type="$(git cat-file -t "${GITHUB_REF_NAME}")"
+          tag_commit="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          checkout_commit="$(git rev-parse HEAD)"
+          if [[ "${tag_type}" != "tag" ]]; then
+            printf 'Release tag %s is lightweight; an annotated tag is required.\n' "${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+          if [[ "${tag_commit}" != "${GITHUB_SHA}" || "${checkout_commit}" != "${GITHUB_SHA}" ]]; then
+            printf 'Release tag, event commit, and checked-out commit do not match.\n' >&2
+            exit 1
+          fi
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.26.x"
+          check-latest: true
           cache: true
+
+      - name: Validate exact release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          validation_dir="$(mktemp -d "${RUNNER_TEMP}/tracedelta-release-validation.XXXXXX")"
+          trap 'rm -rf -- "${validation_dir}"' EXIT
+          bash ./scripts/check.sh
+          go test -race -count=1 ./...
+          bash ./scripts/fuzz-smoke.sh
+          go build -trimpath -o "${validation_dir}/tracedelta" ./cmd/tracedelta
+          bash ./scripts/ci-compare.smoke.sh "${validation_dir}/tracedelta"
+          bash ./scripts/run-action.smoke.sh "${validation_dir}/tracedelta"
+
+      - name: Confirm validated source remained exact
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse HEAD)" != "${GITHUB_SHA}" ]]; then
+            printf 'Validated checkout no longer matches the workflow commit.\n' >&2
+            exit 1
+          fi
+          if [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]; then
+            printf 'Validation modified the release source; refusing to package it.\n' >&2
+            git status --short
+            exit 1
+          fi
 
       - name: Build binaries and checksums
         shell: bash
@@ -46,7 +92,13 @@ jobs:
         run: |
           cd dist
           sha256sum --check "tracedelta_${RELEASE_VERSION#v}_checksums.txt"
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 6
+          grep -Fq -- "  tracedelta_${RELEASE_VERSION#v}_licenses.txt" "tracedelta_${RELEASE_VERSION#v}_checksums.txt"
+          test "$(find . -mindepth 1 -maxdepth 1 | wc -l)" -eq 7
+          for artifact in tracedelta_${RELEASE_VERSION#v}_linux_* tracedelta_${RELEASE_VERSION#v}_darwin_* tracedelta_${RELEASE_VERSION#v}_windows_amd64.exe; do
+            go tool nm "${artifact}" | grep -E '[[:space:]]D[[:space:]]+main\.version$' > /dev/null
+            grep -aFq -- "${RELEASE_VERSION}" "${artifact}"
+          done
+          test "$("./tracedelta_${RELEASE_VERSION#v}_linux_amd64" --version)" = "tracedelta ${RELEASE_VERSION}"
 
       - name: Upload dry-run bundle
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -77,13 +129,43 @@ jobs:
           cd dist
           sha256sum --check "tracedelta_${GITHUB_REF_NAME#v}_checksums.txt"
 
+      - name: Verify release tag still targets built commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r ref_type tag_object_sha < <(
+            gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" \
+              --jq '.object | [.type, .sha] | @tsv'
+          )
+          if [[ "${ref_type}" != "tag" ]]; then
+            printf 'Release ref %s is not an annotated tag.\n' "${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+          read -r target_type target_sha < <(
+            gh api "repos/${GITHUB_REPOSITORY}/git/tags/${tag_object_sha}" \
+              --jq '.object | [.type, .sha] | @tsv'
+          )
+          if [[ "${target_type}" != "commit" || "${target_sha}" != "${GITHUB_SHA}" ]]; then
+            printf 'Release tag no longer targets the commit that produced the bundle.\n' >&2
+            exit 1
+          fi
+
       - name: Publish immutable tagged release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --repo "${GITHUB_REPOSITORY}" \
-            --verify-tag \
-            --title "TraceDelta ${GITHUB_REF_NAME}" \
+          set -euo pipefail
+          release_options=(
+            --repo "${GITHUB_REPOSITORY}"
+            --verify-tag
+            --title "TraceDelta ${GITHUB_REF_NAME}"
             --generate-notes
+          )
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            release_options+=(--prerelease)
+          fi
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            "${release_options[@]}"

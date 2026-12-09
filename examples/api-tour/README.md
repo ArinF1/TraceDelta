@@ -23,14 +23,14 @@ The central workflow is in [`main.go`](main.go):
 
 | API | What the example demonstrates |
 | --- | --- |
-| `tracedelta.DefaultOptions()` | Starts with the documented 20% and 10ms latency thresholds. |
+| `tracedelta.DefaultOptions()` | Starts with the documented 20%/10ms thresholds and 32 MiB/10,000-span/1,024-parent-link safety limits. |
 | `tracedelta.Compare(...)` | Compares two in-memory `io.Reader` streams fetched from the server. |
 | `tracedelta.CompareFiles(...)` | Compares the same snapshots after saving them locally. |
 | `tracedelta.WriteText(...)` | Writes `report.txt`. |
 | `tracedelta.WriteJSON(...)` | Writes `report.json`. |
 | `tracedelta.WriteHTML(...)` | Writes `report.html`. |
 | `Comparison.HasDifferences()` | Selects the differences result without treating it as a Go error. |
-| `tracedelta.Change` | Iterates typed findings and prints their kind, field, and span name. |
+| `tracedelta.Change` | Iterates public-owned typed findings and prints their kind, field, and span name. |
 
 The reader and file comparisons must be identical or the example fails. Output creation also fails if the requested directory already exists, so reruns cannot silently overwrite artifacts.
 

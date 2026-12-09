@@ -91,9 +91,10 @@ func generateTour(outputDir string) (tracedelta.Comparison, string, error) {
 		return tracedelta.Comparison{}, "", err
 	}
 
-	// DefaultOptions supplies TraceDelta's documented 20% and 10ms latency
-	// thresholds. These two fields demonstrate optional normalization and
-	// organization-specific redaction without changing the public defaults.
+	// DefaultOptions supplies TraceDelta's documented latency policy and
+	// per-input safety limits. These two fields demonstrate optional
+	// normalization and organization-specific redaction without changing the
+	// public defaults.
 	options := tracedelta.DefaultOptions()
 	options.Normalization.DurationBucket = time.Millisecond
 	options.RedactedAttributeKeys = []string{"example.internal.note"}

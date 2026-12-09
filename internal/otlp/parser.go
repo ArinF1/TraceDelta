@@ -138,7 +138,7 @@ func (reader *byteLimitReader) Read(destination []byte) (int, error) {
 // OTLP File Exporter JSON Lines stream. Unknown message fields are ignored as
 // required by OTLP JSON; known non-trace envelopes fail contextually.
 func Parse(r io.Reader) (model.Snapshot, error) {
-	return parse(r, 0, 0)
+	return ParseWithLimits(r, DefaultMaxInputBytes, DefaultMaxSpans)
 }
 
 // ParseWithLimits applies positive byte and aggregate span limits while
@@ -151,22 +151,14 @@ func ParseWithLimits(r io.Reader, maxInputBytes int64, maxSpans int) (model.Snap
 		return model.Snapshot{}, errors.New("maximum span count must be positive")
 	}
 
-	return parse(r, maxInputBytes, maxSpans)
-}
-
-func parse(r io.Reader, maxInputBytes int64, maxSpans int) (model.Snapshot, error) {
-	var limited *byteLimitReader
-	if maxInputBytes > 0 {
-		limited = &byteLimitReader{reader: r, remaining: uint64(maxInputBytes) + 1}
-		r = limited
-	}
-	decoder := json.NewDecoder(r)
+	limited := &byteLimitReader{reader: r, remaining: uint64(maxInputBytes) + 1}
+	decoder := json.NewDecoder(limited)
 	documents := make([]exportDocument, 0, 1)
 	spanCount := 0
 	for recordIndex := 0; ; recordIndex++ {
 		var raw json.RawMessage
 		if err := decoder.Decode(&raw); err != nil {
-			if limited != nil && limited.remaining == 0 {
+			if limited.remaining == 0 {
 				return model.Snapshot{}, fmt.Errorf("input exceeds maximum size of %d bytes", maxInputBytes)
 			}
 			if errors.Is(err, io.EOF) {
@@ -177,7 +169,7 @@ func parse(r io.Reader, maxInputBytes int64, maxSpans int) (model.Snapshot, erro
 			}
 			return model.Snapshot{}, fmt.Errorf("decode OTLP JSON record[%d]: %w", recordIndex, err)
 		}
-		if limited != nil && limited.remaining == 0 {
+		if limited.remaining == 0 {
 			return model.Snapshot{}, fmt.Errorf("input exceeds maximum size of %d bytes", maxInputBytes)
 		}
 		if err := validateTopLevelObject(raw); err != nil {
@@ -188,7 +180,7 @@ func parse(r io.Reader, maxInputBytes int64, maxSpans int) (model.Snapshot, erro
 			return model.Snapshot{}, fmt.Errorf("decode OTLP JSON record[%d]: %w", recordIndex, err)
 		}
 		recordSpans := documentSpanCount(document)
-		if maxSpans > 0 && recordSpans > maxSpans-spanCount {
+		if recordSpans > maxSpans-spanCount {
 			return model.Snapshot{}, fmt.Errorf(
 				"decode OTLP JSON record[%d]: span count exceeds maximum of %d",
 				recordIndex,

@@ -469,6 +469,11 @@ type spanGroupResult struct {
 	remainingCandidate []int
 }
 
+type readySpan struct {
+	index   int
+	context string
+}
+
 // Spans matches spans structurally and semantically inside matched traces.
 // It uses matched-parent context first, then a relationship-change fallback for
 // otherwise corresponding spans. Unresolved duplicate ties return an error.
@@ -494,15 +499,18 @@ func pairSpans(baseline, candidate []model.NormalizedSpan, result *Result) error
 	candidateDescriptors := describeSpans(candidate)
 	usedBaseline := make([]bool, len(baseline))
 	usedCandidate := make([]bool, len(candidate))
-	baselineParentPairs := make(map[int]int)
-	candidateParentPairs := make(map[int]int)
+	baselineChildren := spanChildren(baselineDescriptors)
+	candidateChildren := spanChildren(candidateDescriptors)
+	baselineReady := initialReadySpans(baselineDescriptors)
+	candidateReady := initialReadySpans(candidateDescriptors)
 	nextParentPair := 0
 
-	for {
-		baselineGroups := eligibleSpanGroups(baselineDescriptors, usedBaseline, baselineParentPairs, true)
-		candidateGroups := eligibleSpanGroups(candidateDescriptors, usedCandidate, candidateParentPairs, true)
+	for len(baselineReady) > 0 && len(candidateReady) > 0 {
+		baselineGroups := readySpanGroups(baselineDescriptors, baselineReady)
+		candidateGroups := readySpanGroups(candidateDescriptors, candidateReady)
 		keys := sharedSortedKeys(baselineGroups, candidateGroups)
-		progress := false
+		nextBaselineReady := make([]readySpan, 0)
+		nextCandidateReady := make([]readySpan, 0)
 		for _, key := range keys {
 			group, err := pairSpanGroup(
 				baselineDescriptors,
@@ -521,8 +529,7 @@ func pairSpans(baseline, candidate []model.NormalizedSpan, result *Result) error
 				}
 				usedBaseline[baselineIndex] = true
 				usedCandidate[candidateIndex] = true
-				baselineParentPairs[baselineIndex] = nextParentPair
-				candidateParentPairs[candidateIndex] = nextParentPair
+				context := fmt.Sprintf("parent:%d", nextParentPair)
 				nextParentPair++
 				result.Paired = append(result.Paired, SpanPair{
 					Baseline:  baseline[baselineIndex],
@@ -533,16 +540,20 @@ func pairSpans(baseline, candidate []model.NormalizedSpan, result *Result) error
 						baseline[baselineIndex].StartOrder != candidate[candidateIndex].StartOrder,
 					)},
 				})
-				progress = true
+				for _, childIndex := range baselineChildren[baselineIndex] {
+					nextBaselineReady = append(nextBaselineReady, readySpan{index: childIndex, context: context})
+				}
+				for _, childIndex := range candidateChildren[candidateIndex] {
+					nextCandidateReady = append(nextCandidateReady, readySpan{index: childIndex, context: context})
+				}
 			}
 		}
-		if !progress {
-			break
-		}
+		baselineReady = nextBaselineReady
+		candidateReady = nextCandidateReady
 	}
 
-	baselineGroups := eligibleSpanGroups(baselineDescriptors, usedBaseline, nil, false)
-	candidateGroups := eligibleSpanGroups(candidateDescriptors, usedCandidate, nil, false)
+	baselineGroups := unmatchedSpanGroups(baselineDescriptors, usedBaseline)
+	candidateGroups := unmatchedSpanGroups(candidateDescriptors, usedCandidate)
 	for _, key := range sharedSortedKeys(baselineGroups, candidateGroups) {
 		group, err := pairSpanGroup(
 			baselineDescriptors,
@@ -602,38 +613,54 @@ func describeSpans(spans []model.NormalizedSpan) []spanDescriptor {
 	return result
 }
 
-func eligibleSpanGroups(
-	spans []spanDescriptor,
-	used []bool,
-	parentPairs map[int]int,
-	withParentContext bool,
-) map[string][]int {
+func spanChildren(spans []spanDescriptor) [][]int {
+	children := make([][]int, len(spans))
+	for _, descriptor := range spans {
+		parent := descriptor.span.Parent
+		if parent.Kind != model.ParentSpan || parent.SpanIndex < 0 || parent.SpanIndex >= len(spans) {
+			continue
+		}
+		children[parent.SpanIndex] = append(children[parent.SpanIndex], descriptor.index)
+	}
+	return children
+}
+
+func initialReadySpans(spans []spanDescriptor) []readySpan {
+	result := make([]readySpan, 0)
+	for _, descriptor := range spans {
+		switch descriptor.span.Parent.Kind {
+		case model.ParentRoot:
+			result = append(result, readySpan{index: descriptor.index, context: "root"})
+		case model.ParentExternal:
+			result = append(result, readySpan{index: descriptor.index, context: "external"})
+		}
+	}
+	return result
+}
+
+func readySpanGroups(spans []spanDescriptor, ready []readySpan) map[string][]int {
+	result := make(map[string][]int)
+	for _, item := range ready {
+		descriptor := spans[item.index]
+		key := encode(struct {
+			Context  string
+			Semantic string
+		}{Context: item.context, Semantic: descriptor.semanticKey})
+		result[key] = append(result[key], descriptor.index)
+	}
+	return result
+}
+
+func unmatchedSpanGroups(spans []spanDescriptor, used []bool) map[string][]int {
 	result := make(map[string][]int)
 	for _, descriptor := range spans {
 		if used[descriptor.index] {
 			continue
 		}
-		context := ""
-		if withParentContext {
-			switch descriptor.span.Parent.Kind {
-			case model.ParentRoot:
-				context = "root"
-			case model.ParentExternal:
-				context = "external"
-			case model.ParentSpan:
-				pairID, matched := parentPairs[descriptor.span.Parent.SpanIndex]
-				if !matched {
-					continue
-				}
-				context = fmt.Sprintf("parent:%d", pairID)
-			default:
-				continue
-			}
-		}
 		key := encode(struct {
 			Context  string
 			Semantic string
-		}{Context: context, Semantic: descriptor.semanticKey})
+		}{Semantic: descriptor.semanticKey})
 		result[key] = append(result[key], descriptor.index)
 	}
 	return result

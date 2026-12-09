@@ -41,6 +41,7 @@ The report directory must not already exist, which prevents an old report from b
 - `binary is missing or not executable`: build the platform-appropriate TraceDelta binary and pass its path as the first argument.
 - `baseline artifact is missing` or `candidate artifact is missing`: verify that the trace-producing/download step completed and that the wrapper receives a regular file, not an artifact directory.
 - A TraceDelta parse diagnostic followed by `exit 2`: the artifact exists but is not valid supported OTLP JSON/JSONL. Fix the producer; do not dump the trace into CI logs.
+- An empty-capture or resource-limit diagnostic followed by `exit 2`: trace generation produced no spans or exceeded the finite test-trace safety envelope. Fix/reduce the capture; do not substitute an empty fixture or suppress the bound to make the gate pass.
 - `report directory must be a new path`: remove or rename the directory in a controlled cleanup step before comparison. The wrapper will not overwrite an unknown artifact directory.
 - Exit `1`: this is a completed comparison with findings, not a tool crash. Preserve both reports, then fail the policy gate.
 - Exit `2`: do not publish reports from that attempt. Preserve the concise standard-error diagnostic as the job failure and investigate the producer or tool invocation.

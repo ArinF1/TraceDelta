@@ -1,0 +1,76 @@
+name: MatterHarbor latency demo
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.300'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+
+      - name: Install the pinned Collector and locate PostgreSQL
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLO --retry 3 https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.145.0/otelcol_0.145.0_linux_amd64.tar.gz
+          echo 'b877c1886e8e41d496f294c7e8c38d85b9db79a97b4e8ee80e36ac67dff9a4de  otelcol_0.145.0_linux_amd64.tar.gz' | sha256sum -c -
+          mkdir collector-bin
+          tar -xzf otelcol_0.145.0_linux_amd64.tar.gz -C collector-bin otelcol
+          echo "$PWD/collector-bin" >> "$GITHUB_PATH"
+          pg_config --bindir >> "$GITHUB_PATH"
+
+      - name: Capture baseline, control and delayed case-list requests
+        run: |
+          python3 -B -m unittest discover -s examples/matterharbor
+          python3 examples/matterharbor/capture.py tmp/matterharbor
+
+      - id: control
+        name: Compare independent baseline runs
+        continue-on-error: true
+        uses: ArinF1/TraceDelta@53b02a9d47950824a4a01f142869da2df772fcb1 # v0.1.0
+        with:
+          baseline: tmp/matterharbor/baseline/capture.jsonl
+          candidate: tmp/matterharbor/control/capture.jsonl
+          duration-threshold: '50%'
+          duration-threshold-absolute: 250ms
+          report-directory: tmp/matterharbor/control/tracedelta-reports
+
+      - id: slowed
+        name: Compare baseline and delayed request
+        continue-on-error: true
+        uses: ArinF1/TraceDelta@53b02a9d47950824a4a01f142869da2df772fcb1 # v0.1.0
+        with:
+          baseline: tmp/matterharbor/baseline/capture.jsonl
+          candidate: tmp/matterharbor/slowed/capture.jsonl
+          duration-threshold: '50%'
+          duration-threshold-absolute: 250ms
+          report-directory: tmp/matterharbor/slowed/tracedelta-reports
+
+      - name: Upload completed comparisons
+        if: ${{ !cancelled() && (steps.control.outputs.exit-code == '0' || steps.control.outputs.exit-code == '1' || steps.slowed.outputs.exit-code == '0' || steps.slowed.outputs.exit-code == '1') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: matterharbor-reports
+          path: |
+            tmp/matterharbor/*/tracedelta-reports/tracedelta-report.html
+            tmp/matterharbor/*/tracedelta-reports/tracedelta-report.json
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Verify control and enforce the latency regression
+        env:
+          CONTROL: ${{ steps.control.outputs.exit-code }}
+          SLOWED: ${{ steps.slowed.outputs.exit-code }}
+        run: python3 examples/matterharbor/gate.py tmp/matterharbor "$CONTROL" "$SLOWED"

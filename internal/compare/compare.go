@@ -45,51 +45,38 @@ func (err *InputError) Error() string {
 
 func (err *InputError) Unwrap() error { return err.Err }
 
-// Result contains ordered findings and the normalized matches that produced them.
-type Result struct {
-	Diff      diff.Result
-	Matches   match.Result
-	SpanKinds []string
-}
-
 // Snapshots prepares both inputs sequentially and returns findings and the
 // matches that produced them. Matches contain only normalized, redacted data.
-func Snapshots(baseline, candidate io.Reader, options Options) (Result, error) {
+func Snapshots(baseline, candidate io.Reader, options Options) (diff.Result, match.Result, error) {
 	left, err := prepare(baseline, "baseline", options)
 	if err != nil {
-		return Result{}, err
+		return diff.Result{}, match.Result{}, err
 	}
 	right, err := prepare(candidate, "candidate", options)
 	if err != nil {
-		return Result{}, err
+		return diff.Result{}, match.Result{}, err
 	}
 	traceMatches, err := match.Traces(left, right)
 	if err != nil {
-		return Result{}, fmt.Errorf("match traces: %w", err)
+		return diff.Result{}, match.Result{}, fmt.Errorf("match traces: %w", err)
 	}
 	spanMatches, err := match.Spans(traceMatches)
 	if err != nil {
-		return Result{}, fmt.Errorf("match spans: %w", err)
+		return diff.Result{}, match.Result{}, fmt.Errorf("match spans: %w", err)
 	}
-	result, kinds, err := diff.CompareWithSpanKinds(spanMatches, options.Diff)
+	result, err := diff.Compare(spanMatches, options.Diff)
 	if err != nil {
-		return Result{}, fmt.Errorf("compare traces: %w", err)
+		return diff.Result{}, match.Result{}, fmt.Errorf("compare traces: %w", err)
 	}
-	return Result{Diff: result, Matches: spanMatches, SpanKinds: kinds}, nil
+	return result, spanMatches, nil
 }
 
 func prepare(r io.Reader, role string, options Options) (model.NormalizedSnapshot, error) {
-	var snapshot model.Snapshot
-	var err error
-	if options.MaxInputBytes == 0 && options.MaxSpans == 0 {
-		snapshot, err = otlp.Parse(r)
-	} else {
-		snapshot, err = otlp.ParseWithLimits(r, options.MaxInputBytes, options.MaxSpans)
-	}
+	snapshot, err := otlp.ParseWithLimits(r, options.MaxInputBytes, options.MaxSpans)
 	if err != nil {
 		return model.NormalizedSnapshot{}, &InputError{role, "parse", err}
 	}
-	if options.MaxSpans > 0 && len(snapshot.Traces) == 0 {
+	if len(snapshot.Traces) == 0 {
 		return model.NormalizedSnapshot{}, &InputError{role, "parse", fmt.Errorf("input contains no spans")}
 	}
 	snapshot, err = redact.Snapshot(snapshot, options.Redaction)

@@ -72,9 +72,28 @@ The exact boundary and its rationale are recorded in [ADR 0002](decisions/0002-v
 
 The input profile follows the official [OTLP JSON encoding](https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding) and [OpenTelemetry Protocol File Exporter](https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/) specifications. File-exporter support is trace-only in v0.1; metrics and logs remain out of scope.
 
+## v1.0 release contract
+
+Version 1.0 is a stability release of the proven v0.1 workflow. It is ready to publish only when all of the following are demonstrated:
+
+1. The existing input profile, normalization/matching rules, redaction behavior, default finding set, CLI flags/defaults, exit codes, Action contract, and `tracedelta.report/v1` semantics remain compatible.
+2. The public Go package owns and documents its options, limits, comparison/change types, constants, methods, and writers; an external consumer test imports no internal package.
+3. Each input is read under the default 32 MiB, 10,000-span, 64-attribute-depth, and 1,024-parent-link safety envelope. Positive typed Go overrides are explicit; zero selects defaults; invalid limits fail before reading.
+4. A missing capture is not a pass: a baseline or candidate with no spans returns tool/input exit `2` and produces no successful report.
+5. Baseline and candidate preparation is sequential, deep-parent matching avoids repeated full-snapshot scans, and synthetic benchmarks record representative and adversarial resource behavior.
+6. Text, JSON, and HTML writers reject short writes and continue to escape trace-derived or caller-constructed values for their output context.
+7. Development and tagged binaries report their version; every release binary embeds the full requested version label.
+8. The exact candidate checkout passes formatting, unit/integration tests, vet, build, race, focused fuzz, generic-CLI, Action-entry, and five-target release checks before tag publication can run.
+9. The compatibility policy is explicit: broader input support can be additive in 1.x, while new default findings or evidence keys must be opt-in because they can change CI outcomes.
+10. The changelog, support policy, release notes, and current-state claims are finalized only when the reviewed `v1.0.0` tag is actually published and independently verified.
+
+Version 1.0 does not require new comparison categories. Database statement shapes, general relationship rules, broader vendor compatibility, hosted storage, telemetry collection, source attribution, package managers, signing, containers, a UI, and a plugin runtime remain outside the v1.0 gate.
+
+The compatibility and safety rationale is recorded in [ADR 0003](decisions/0003-v1-stability-boundary.md). The repository may contain the implemented v1 candidate while v0.1.0 remains the latest published release; [`current-state.md`](current-state.md) is authoritative.
+
 ## Future possibilities
 
-After v0.1 semantics are dependable, possible work includes database statement-shape analysis, service-call and relationship rules, broader semantic-convention and exporter coverage, source attribution from explicit telemetry metadata, comparison across repeated runs, richer confidence explanations, additional CI providers, and a carefully constrained rule-extension mechanism. These are possibilities, not current commitments or capabilities.
+After v1 usage provides evidence for them, possible work includes database statement-shape analysis, service-call and relationship rules, broader semantic-convention and exporter coverage, source attribution from explicit telemetry metadata, comparison across repeated runs, richer confidence explanations, additional CI providers, and a carefully constrained rule-extension mechanism. These are possibilities, not current commitments or capabilities.
 
 ## Success criteria
 

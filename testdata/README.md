@@ -39,6 +39,10 @@ merged into one snapshot. A trace may span records, record order is not
 identity, and a repeated span ID within the same trace is rejected even when
 the duplicate occurs in another record.
 
+The parser can validate a syntactically empty OTLP envelope, but the public
+comparison rejects a baseline or candidate containing no spans. Missing capture
+data therefore cannot produce a passing no-difference report.
+
 For each non-empty span, the current profile supports:
 
 - a required, nonzero, case-insensitive 32-character hexadecimal `traceId`;
@@ -92,10 +96,10 @@ the parsed domain model. Key/value-list entries retain their encoded order and
 may repeat keys because the OTLP value is a list rather than a map.
 
 Event timestamps, attributes, and dropped counts and link IDs, trace state,
-attributes, dropped counts, and flags are validated. v0.1 does not compare
+attributes, dropped counts, and flags are validated. v1 does not compare
 event or link payloads, so those payloads are deliberately discarded after
 validation and cannot become match or report evidence. Span-level dropped
-event/link counts remain in the parsed model but are not v0.1 findings.
+event/link counts remain in the parsed model but are not v1 findings.
 
 Normalization projects only scalar values from the fixed safe matching keys.
 If one of those keys contains an array or key/value list, it is omitted from
@@ -111,8 +115,14 @@ value is then absent.
 Metrics, logs, profiles, protobuf-binary input, exporter-specific outer
 envelopes, and mixed-signal documents are not supported. Recognized non-trace
 signals and common wrapper fields fail contextually instead of being mistaken
-for an empty trace export. This is a tested v0.1 profile, not a claim of
+for an empty trace export. This is the tested v1 profile, not a claim of
 complete OTLP or arbitrary vendor-exporter compatibility.
+
+Each public comparison input defaults to at most 32 MiB, 10,000 aggregate
+spans, 64 nested `AnyValue` levels, and 1,024 parent links in one trace. Typed
+Go options can adjust byte, span, and parent-depth limits; the CLI keeps the
+defaults. These bounds target representative test traces and prevent arbitrary
+exports from creating unbounded parser or matcher work.
 
 The encoding rules follow the official
 [OTLP JSON specification](https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding),

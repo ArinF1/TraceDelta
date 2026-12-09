@@ -117,11 +117,10 @@ type analysis struct {
 // analyze joins the core findings to the exact normalized spans that produced
 // them. The first finding for each span assigns its comparison-local ID.
 func analyze(ctx context.Context, input comparisonInput) (analysis, error) {
-	compared, err := compareFiles(ctx, input)
+	result, matches, err := compareFiles(ctx, input)
 	if err != nil {
 		return analysis{}, err
 	}
-	result, matches := compared.Diff, compared.Matches
 	out := analysis{
 		totals: counts{
 			MatchedSpans: len(matches.Paired), AddedSpans: result.AddedSpans, RemovedSpans: result.RemovedSpans,
@@ -130,9 +129,9 @@ func analyze(ctx context.Context, input comparisonInput) (analysis, error) {
 		violations: []violation{},
 	}
 	indexes := make(map[spanKey]int)
-	for i, change := range result.Changes {
+	for _, change := range result.Changes {
 		key := spanKey{change.Kind, model.SpanKey{
-			ServiceName: change.ServiceName, Name: change.SpanName, Kind: compared.SpanKinds[i],
+			ServiceName: change.ServiceName, Name: change.SpanName, Kind: change.SpanKind,
 		}, change.Occurrence}
 		index, exists := indexes[key]
 		if !exists {
@@ -140,7 +139,7 @@ func analyze(ctx context.Context, input comparisonInput) (analysis, error) {
 			indexes[key] = index
 			out.regressions = append(out.regressions, regression{
 				key: key,
-				ref: regressionRef{fmt.Sprintf("r%d", index+1), operationLabel(change.SpanName), key.key.Kind},
+				ref: regressionRef{fmt.Sprintf("r%d", index+1), operationLabel(change.SpanName), change.SpanKind},
 			})
 		}
 		item := &out.regressions[index]

@@ -32,7 +32,7 @@ if [[ "${missing}" -ne 0 ]]; then
   exit 1
 fi
 
-required_task_sections=("Now" "Next" "Later" "Completed" "Explicitly out of scope for v0.1")
+required_task_sections=("Now" "Next" "After v1.0" "Completed" "Explicitly out of scope for v1.0")
 for section in "${required_task_sections[@]}"; do
   if ! grep -Fqx "## ${section}" docs/tasks.md; then
     printf 'docs/tasks.md is missing required section: %s\n' "${section}" >&2

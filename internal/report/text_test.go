@@ -1,6 +1,8 @@
 package report
 
 import (
+	"errors"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +73,46 @@ func TestWriteTextEscapesTerminalControlCharacters(t *testing.T) {
 	}
 }
 
+func TestWriteTextEscapesCallerProvidedChangeValues(t *testing.T) {
+	result := diff.Result{Changes: []diff.Change{
+		{
+			Kind:     diff.Kind("CHANGED\n\x1b"),
+			Field:    diff.FieldStatus,
+			SpanName: "status",
+			Before:   "OK\r",
+			After:    "ERROR\t\x07",
+		},
+		{
+			Kind:                      diff.KindChanged,
+			Field:                     diff.FieldDuration,
+			SpanName:                  "duration",
+			Before:                    "10\nms",
+			After:                     "20\tms",
+			DurationThresholdRelative: 0.20,
+			DurationThresholdAbsolute: 10 * time.Millisecond,
+		},
+	}}
+	var output strings.Builder
+	if err := WriteText(&output, result, Metadata{}); err != nil {
+		t.Fatalf("WriteText() error = %v", err)
+	}
+
+	for _, want := range []string{
+		`CHANGED\n\u{1b}`,
+		`status OK\r -> ERROR\t\u{7}`,
+		`duration 10\nms -> 20\tms`,
+	} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("WriteText() output = %q, want it to contain %q", output.String(), want)
+		}
+	}
+	for _, control := range []string{"\r", "\t", "\x1b", "\x07"} {
+		if strings.Contains(output.String(), control) {
+			t.Fatalf("WriteText() output contains raw control %q: %q", control, output.String())
+		}
+	}
+}
+
 func TestWriteTextRendersSafeErrorTypeEvidenceAndMissingValue(t *testing.T) {
 	result := diff.Result{
 		ChangedSpans: 1,
@@ -88,6 +130,38 @@ func TestWriteTextRendersSafeErrorTypeEvidenceAndMissingValue(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), `error.type (missing) -> synthetic\nDeclined`) {
 		t.Fatalf("WriteText() output = %q, want escaped error.type evidence", output.String())
+	}
+}
+
+type shortWriter struct{}
+
+func (shortWriter) Write(contents []byte) (int, error) {
+	if len(contents) == 0 {
+		return 0, nil
+	}
+	return len(contents) - 1, nil
+}
+
+func TestReportWritersReturnWrappedShortWrite(t *testing.T) {
+	tests := []struct {
+		name  string
+		write func(io.Writer) error
+	}{
+		{name: "text", write: func(w io.Writer) error { return WriteText(w, diff.Result{}, Metadata{}) }},
+		{name: "JSON", write: func(w io.Writer) error { return WriteJSON(w, diff.Result{}, Metadata{}) }},
+		{name: "HTML", write: func(w io.Writer) error { return WriteHTML(w, diff.Result{}, Metadata{}) }},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.write(shortWriter{})
+			if !errors.Is(err, io.ErrShortWrite) {
+				t.Fatalf("write error = %v, want wrapped io.ErrShortWrite", err)
+			}
+			if !strings.Contains(err.Error(), "write "+test.name+" report") {
+				t.Fatalf("write error = %v, want format context", err)
+			}
+		})
 	}
 }
 
