@@ -2,11 +2,10 @@
 
 > Runtime behavior diffs for pull requests.
 
-[![Project status: experimental](https://img.shields.io/badge/status-experimental-orange.svg)](#project-status)
+[![Project status: stable](https://img.shields.io/badge/status-stable-green.svg)](#project-status)
 [![CI](https://github.com/ArinF1/TraceDelta/actions/workflows/ci.yml/badge.svg)](https://github.com/ArinF1/TraceDelta/actions/workflows/ci.yml)
 
-> [!WARNING]
-> The latest published release is the experimental v0.1.0 line. This source tree contains the implemented v1 candidate, but the 1.x compatibility and support promise begins only when the reviewed `v1.0.0` tag is published.
+> [TraceDelta v1.0.0](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0) is the stable release.
 
 A source diff tells reviewers which lines changed. It does not tell them that checkout now writes an order before payment succeeds, calls inventory three times, drops a database predicate, or becomes materially slower. TraceDelta is being built to compare OpenTelemetry traces from a baseline and a candidate application version and report those runtime behavior changes directly.
 
@@ -38,7 +37,7 @@ The [MatterHarbor latency demo](examples/matterharbor/README.md) runs the same c
 
 ## Current capabilities
 
-The implemented v1 candidate supports one documented, strongly typed subset of OTLP JSON while retaining the original synthetic fixtures as compatibility cases. It can:
+Version 1 supports a documented, strongly typed subset of OTLP JSON and retains the original synthetic fixtures as compatibility cases. It can:
 
 - read baseline and candidate files sequentially into strongly typed models;
 - parse one OTLP/HTTP JSON request or a trace-only OTLP File Exporter JSONL stream, including multiple records, resources, scopes, and traces;
@@ -57,7 +56,7 @@ The implemented v1 candidate supports one documented, strongly typed subset of O
 
 The supported input profile, compatibility extensions, and current exclusions are documented in [`testdata/README.md`](testdata/README.md); the machine report contract is in [`docs/json-report-schema.md`](docs/json-report-schema.md). This is a bounded trace-only profile, not universal OTLP or arbitrary vendor-exporter compatibility.
 
-## Finite v1.0 release target
+## v1.0 compatibility
 
 Version 1.0 stabilizes the already useful v0.1 workflow. Its release points are:
 
@@ -67,7 +66,7 @@ Version 1.0 stabilizes the already useful v0.1 workflow. Its release points are:
 - validate the exact release checkout with essential, race, fuzz, CLI, Action, and cross-platform packaging gates; and
 - publish and independently verify `v1.0.0` only after those candidate checks pass.
 
-New database-shape or relationship rules, exhaustive OTLP compatibility, hosted services, telemetry collection, source attribution, a UI, plugins, package managers, signing, and containers do not block v1. The rationale is in [ADR 0003](docs/decisions/0003-v1-stability-boundary.md); the [roadmap](ROADMAP.md) shows the exact release gates, and the [backlog](docs/tasks.md) separates implemented candidate work from publication.
+The release boundary and verification gates are recorded in [ADR 0003](docs/decisions/0003-v1-stability-boundary.md) and the [roadmap](ROADMAP.md).
 
 ## Quick start
 
@@ -136,15 +135,13 @@ Ask the agent to call `compare_traces` with absolute `baseline_path` and `candid
 
 ## Versioned binaries
 
-The published [v0.1.0 release](https://github.com/ArinF1/TraceDelta/releases/tag/v0.1.0) provides Linux amd64/arm64, macOS amd64/arm64, and Windows amd64 binaries plus one SHA-256 checksum file. Download the binary for your platform and `tracedelta_0.1.0_checksums.txt`, then verify it before execution:
+The release provides Linux amd64/arm64, macOS amd64/arm64, and Windows amd64 binaries. Download the binary for your platform, `tracedelta_1.0.0_licenses.txt`, and `tracedelta_1.0.0_checksums.txt` from the [v1.0.0 release](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0). Verify the downloaded files before execution.
 
 ```bash
-sha256sum --check tracedelta_0.1.0_checksums.txt --ignore-missing
+sha256sum --check tracedelta_1.0.0_checksums.txt --ignore-missing
 ```
 
-Exact names, version-identity behavior, dry-run instructions, permissions, and the conservative release procedure are documented in [`docs/release-process.md`](docs/release-process.md). v0.1.0 remains the latest published version until the separate v1 publication task succeeds; neither line promises signing, package-manager, SBOM, or container-image distribution.
-
-The v1 candidate bundle also includes a checksum-verified license notice file for TraceDelta, Go, and its dependencies.
+See the release process for the exact artifact names, version output, and dry-run instructions. [Release process](docs/release-process.md)
 
 ## Development
 
@@ -181,11 +178,11 @@ TraceDelta uses a staged local pipeline:
 OTLP JSON -> parse -> redact -> normalize -> match -> diff -> report
 ```
 
-The v1 candidate implements only the minimum of those stages needed for deterministic span comparison. Package boundaries preserve the complete pipeline without requiring a database, network service, or web application. Read [`docs/architecture.md`](docs/architecture.md), [ADR 0001](docs/decisions/0001-initial-architecture.md), and [ADR 0003](docs/decisions/0003-v1-stability-boundary.md) for the design and compatibility tradeoffs.
+TraceDelta runs these stages locally for deterministic span comparison. [Architecture](docs/architecture.md) · [Initial architecture decision](docs/decisions/0001-initial-architecture.md) · [v1 compatibility](docs/decisions/0003-v1-stability-boundary.md)
 
 ## Project status
 
-TraceDelta v0.1.0 is published and remains the supported experimental release. This source tree implements the finite v1 candidate defined by TD-036 and ADR 0003, but v1 is not represented as published or supported until TD-037 completes the reviewed tag, artifact verification, changelog, and support-policy steps.
+TraceDelta v1.0.0 was published on 2026-12-09. The 1.x compatibility and support policies are in effect. [Release](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0) · [Security policy](SECURITY.md)
 
 The canonical Go module path is `github.com/ArinF1/TraceDelta`. Security reports should be sent privately to `tracedelta.security@gmail.com` as described in the [security policy](SECURITY.md).
 

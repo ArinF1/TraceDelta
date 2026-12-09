@@ -89,7 +89,7 @@ Version 1.0 is a stability release of the proven v0.1 workflow. It is ready to p
 
 Version 1.0 does not require new comparison categories. Database statement shapes, general relationship rules, broader vendor compatibility, hosted storage, telemetry collection, source attribution, package managers, signing, containers, a UI, and a plugin runtime remain outside the v1.0 gate.
 
-The compatibility and safety rationale is recorded in [ADR 0003](decisions/0003-v1-stability-boundary.md). The repository may contain the implemented v1 candidate while v0.1.0 remains the latest published release; [`current-state.md`](current-state.md) is authoritative.
+The published v1.0.0 release implements this contract. [Compatibility and safety decision](decisions/0003-v1-stability-boundary.md) · [Current state](current-state.md)
 
 ## Future possibilities
 
