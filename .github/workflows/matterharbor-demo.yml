@@ -10,13 +10,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.300'
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.26.x'
           cache: false
@@ -60,7 +60,7 @@ jobs:
 
       - name: Upload completed comparisons
         if: ${{ !cancelled() && (steps.control.outputs.exit-code == '0' || steps.control.outputs.exit-code == '1' || steps.slowed.outputs.exit-code == '0' || steps.slowed.outputs.exit-code == '1') }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: matterharbor-reports
           path: |
