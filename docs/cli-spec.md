@@ -4,16 +4,12 @@ This document defines the implemented CLI and its v1 compatibility boundary. ADR
 
 ## Command overview
 
-Current:
-
 ```text
 tracedelta compare
 tracedelta mcp
 tracedelta version
 tracedelta --version
 ```
-
-TraceDelta supports local comparison, local stdio MCP, and binary identification.
 
 ## `tracedelta version`
 
@@ -128,6 +124,47 @@ Configuration files and arbitrary rule/plugin configuration are outside v1. Type
 ## `tracedelta mcp`
 
 Launch the local MCP server with `tracedelta mcp`. It accepts no positional arguments or settings flags. Stdout is reserved for newline-delimited JSON-RPC frames. Process diagnostics and `tracedelta mcp --help` go to stderr. Tool input errors leave the session available for the next call. The process exits `0` on a clean disconnect and `2` for a usage or server failure.
+
+### Client setup
+
+Use a trusted client. It can ask the server to open local files accessible to your account. Use sanitized captures with static span names because the client may include operation labels and other evidence in model context.
+
+The client starts the server. Replace `/absolute/path/to/tracedelta` with the full path to your binary. On Windows, use the path to `tracedelta.exe` and escape backslashes in JSON.
+
+**Codex**
+
+```bash
+codex mcp add tracedelta -- /absolute/path/to/tracedelta mcp
+```
+
+[Codex MCP configuration](https://developers.openai.com/codex/mcp)
+
+**Claude Code**
+
+```bash
+claude mcp add --transport stdio tracedelta -- /absolute/path/to/tracedelta mcp
+```
+
+[Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
+
+**Cursor** uses a project-level `.cursor/mcp.json` file:
+
+```json
+{
+  "mcpServers": {
+    "tracedelta": {
+      "command": "/absolute/path/to/tracedelta",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+[Cursor MCP configuration](https://cursor.com/docs/mcp)
+
+### Tool inputs
+
+Start with `compare_traces` and the absolute paths to both captures. Pass a returned `regression_id` to `inspect_regression` for details, or call `check_gate` for the CI verdict.
 
 All tools accept the following fields.
 

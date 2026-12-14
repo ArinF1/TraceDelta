@@ -374,41 +374,21 @@ func TestCanonicalDoubleValues(t *testing.T) {
 }
 
 func TestSnapshotDoesNotMutateInputAndCanonicalizesEmptyCollections(t *testing.T) {
-	bytesValue := []byte("synthetic")
-	input := model.Snapshot{Traces: []model.Trace{{
-		ID: "trace",
-		Spans: []model.Span{{
-			SpanID:     "span-b",
-			Name:       "operation-b",
-			StartTime:  20,
-			InputOrder: 2,
-			Attributes: model.Attributes{
-				"rpc.method": {Type: model.AttributeValueBytes, BytesValue: bytesValue},
-			},
-		}, {
-			SpanID:     "span-a",
-			Name:       "operation-a",
-			StartTime:  10,
-			InputOrder: 1,
-		}},
-	}}}
-	wantInput := model.Snapshot{Traces: []model.Trace{{
-		ID: "trace",
-		Spans: []model.Span{{
-			SpanID:     "span-b",
-			Name:       "operation-b",
-			StartTime:  20,
-			InputOrder: 2,
-			Attributes: model.Attributes{
-				"rpc.method": {Type: model.AttributeValueBytes, BytesValue: []byte("synthetic")},
-			},
-		}, {
-			SpanID:     "span-a",
-			Name:       "operation-a",
-			StartTime:  10,
-			InputOrder: 1,
-		}},
-	}}}
+	newSnapshot := func() model.Snapshot {
+		return model.Snapshot{Traces: []model.Trace{{
+			ID: "trace",
+			Spans: []model.Span{{
+				SpanID: "span-b", Name: "operation-b", StartTime: 20,
+				Attributes: model.Attributes{
+					"rpc.method": {Type: model.AttributeValueBytes, BytesValue: []byte("synthetic")},
+				},
+			}, {
+				SpanID: "span-a", Name: "operation-a", StartTime: 10,
+			}},
+		}}}
+	}
+	input, wantInput := newSnapshot(), newSnapshot()
+	bytesValue := input.Traces[0].Spans[0].Attributes["rpc.method"].BytesValue
 
 	normalized, err := Snapshot(input, Options{})
 	if err != nil {

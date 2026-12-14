@@ -1,12 +1,12 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
+
+	"github.com/ArinF1/TraceDelta/examples/internal/checkout"
 )
 
 const (
@@ -14,65 +14,6 @@ const (
 	rootSpanID = "1111111111111111"
 	startNano  = uint64(1_700_000_000_000_000_000)
 )
-
-type spanSpec struct {
-	Name       string
-	SpanID     string
-	ParentID   string
-	StartAfter uint64
-	Duration   uint64
-	Kind       int
-	StatusCode int
-	ErrorType  string
-}
-
-type exportRequest struct {
-	ResourceSpans []resourceSpans `json:"resourceSpans"`
-}
-
-type resourceSpans struct {
-	Resource   resource     `json:"resource"`
-	ScopeSpans []scopeSpans `json:"scopeSpans"`
-}
-
-type resource struct {
-	Attributes []attribute `json:"attributes"`
-}
-
-type scopeSpans struct {
-	Scope scope      `json:"scope"`
-	Spans []wireSpan `json:"spans"`
-}
-
-type scope struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-}
-
-type wireSpan struct {
-	TraceID           string      `json:"traceId"`
-	SpanID            string      `json:"spanId"`
-	ParentSpanID      string      `json:"parentSpanId,omitempty"`
-	Name              string      `json:"name"`
-	Kind              int         `json:"kind"`
-	StartTimeUnixNano string      `json:"startTimeUnixNano"`
-	EndTimeUnixNano   string      `json:"endTimeUnixNano"`
-	Attributes        []attribute `json:"attributes,omitempty"`
-	Status            status      `json:"status"`
-}
-
-type status struct {
-	Code int `json:"code"`
-}
-
-type attribute struct {
-	Key   string         `json:"key"`
-	Value attributeValue `json:"value"`
-}
-
-type attributeValue struct {
-	StringValue string `json:"stringValue"`
-}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -113,48 +54,9 @@ func run(args []string) error {
 	return nil
 }
 
-func renderScenario(specs []spanSpec) ([]byte, error) {
-	spans := make([]wireSpan, 0, len(specs))
-	for _, spec := range specs {
-		attributes := []attribute(nil)
-		if spec.ErrorType != "" {
-			attributes = append(attributes, attribute{
-				Key: "error.type",
-				Value: attributeValue{
-					StringValue: spec.ErrorType,
-				},
-			})
-		}
-		spans = append(spans, wireSpan{
-			TraceID:           traceID,
-			SpanID:            spec.SpanID,
-			ParentSpanID:      spec.ParentID,
-			Name:              spec.Name,
-			Kind:              spec.Kind,
-			StartTimeUnixNano: fmt.Sprint(startNano + spec.StartAfter),
-			EndTimeUnixNano:   fmt.Sprint(startNano + spec.StartAfter + spec.Duration),
-			Attributes:        attributes,
-			Status:            status{Code: spec.StatusCode},
-		})
-	}
-
-	request := exportRequest{ResourceSpans: []resourceSpans{{
-		Resource: resource{Attributes: []attribute{{
-			Key:   "service.name",
-			Value: attributeValue{StringValue: "example-checkout"},
-		}}},
-		ScopeSpans: []scopeSpans{{
-			Scope: scope{Name: "tracedelta.example", Version: "0.1.0"},
-			Spans: spans,
-		}},
-	}}}
-
-	var output bytes.Buffer
-	encoder := json.NewEncoder(&output)
-	encoder.SetIndent("", "  ")
-	encoder.SetEscapeHTML(true)
-	if err := encoder.Encode(request); err != nil {
-		return nil, fmt.Errorf("encode OTLP JSON: %w", err)
-	}
-	return output.Bytes(), nil
+func renderScenario(specs []checkout.Span) ([]byte, error) {
+	return checkout.Encode(checkout.Trace{
+		ID: traceID, Start: startNano, Service: "example-checkout",
+		Scope: "tracedelta.example", Version: "0.1.0", Spans: specs,
+	})
 }

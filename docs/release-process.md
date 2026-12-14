@@ -6,28 +6,27 @@ Each release run resolves the latest Go 1.26 patch before validation and packagi
 
 ## Release artifacts
 
-For `v0.1.0`, the workflow produces exactly:
+The [v1.0.0 release](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0) contains these files.
 
 ```text
-tracedelta_0.1.0_linux_amd64
-tracedelta_0.1.0_linux_arm64
-tracedelta_0.1.0_darwin_amd64
-tracedelta_0.1.0_darwin_arm64
-tracedelta_0.1.0_windows_amd64.exe
-tracedelta_0.1.0_checksums.txt
+tracedelta_1.0.0_linux_amd64
+tracedelta_1.0.0_linux_arm64
+tracedelta_1.0.0_darwin_amd64
+tracedelta_1.0.0_darwin_arm64
+tracedelta_1.0.0_windows_amd64.exe
+tracedelta_1.0.0_licenses.txt
+tracedelta_1.0.0_checksums.txt
 ```
 
-All binaries are `CGO_ENABLED=0`, trimmed-path Go builds from the tagged source. The checksum file uses SHA-256 and relative artifact names. The workflow verifies checksums before upload and again after the tag job downloads the build artifact. v0.1 does not promise signing, package-manager publication, an SBOM, or a container image.
+The SHA-256 manifest covers the five binaries and the license notices for TraceDelta, Go, and third-party dependencies. The workflow verifies checksums before upload and again after downloading the bundle for publication. The binaries are unsigned.
 
-The release also carries `tracedelta-v0.1-demo.webm`, a separately generated 52-second demonstration. Its transcript, SHA-256 digest, provenance, and reproduction steps are recorded in [`demo.md`](demo.md). The binary checksum manifest deliberately covers only the five executable artifacts.
-
-The v1 bundle keeps the same five operating-system/architecture targets and naming pattern with `1.0.0` substituted for `0.1.0`. It also includes `tracedelta_1.0.0_licenses.txt`, which contains the TraceDelta, Go toolchain, and dependency license notices. The SHA-256 manifest covers the five binaries and the notice file. Every binary embeds the full requested label. The release smoke reads that linker identity from all five cross-built artifacts and executes the native artifact through `tracedelta --version`. A `v1.0.0-test` dry run reports `tracedelta v1.0.0-test`.
+Each binary is built with `CGO_ENABLED=0` and `-trimpath` and embeds the full version tag. The release test checks that label in all five binaries and runs `tracedelta --version` on the native build.
 
 Run the exact five-target build locally with `make test-release-smoke`, or manually dispatch `.github/workflows/release.yml` with a non-release label such as `v1.0.0-test`. A manual dispatch uploads a short-lived workflow artifact and never enters the publish job.
 
 ## Versioning
 
-The repository uses Semantic Versioning tags. The `v1.0.0` tag begins the 1.x compatibility contract defined by ADR 0003.
+The repository uses Semantic Versioning tags. The `v1.0.0` tag begins the 1.x compatibility contract defined by [ADR 0003](decisions/0003-v1-stability-boundary.md).
 
 - the documented input, CLI, Action, JSON, and public Go semantics remain backward compatible throughout 1.x;
 - new default findings or evidence keys are opt-in because they can change CI outcomes;
@@ -96,7 +95,7 @@ Record exact commands, toolchain version, and outcomes in `docs/current-state.md
 7. Push the tag and let the reviewed release workflow create generated GitHub release notes; review those notes against the canonical changelog before treating publication as complete.
 8. Download every published binary and the license notice file, then verify all six against the published SHA-256 checksums.
 9. Run `--version` on the native published artifact and inspect every binary's embedded label during bundle verification.
-10. Update `SECURITY.md` and current-state documentation to mark v1 supported only after the release and artifacts are real.
+10. Update `SECURITY.md` and `docs/current-state.md` after verifying the published artifacts.
 11. Restore an empty **Unreleased** section and update the development version on the next change.
 
 Do not publish binaries from an unreviewed developer workstation workflow and do not add credentials to the repository to automate these steps. The tag workflow uses only GitHub's scoped job token and immutable commit pins for official actions.

@@ -82,4 +82,27 @@ if [[ -e "${missing_dir}" ]]; then
   exit 1
 fi
 
+# Simulate a successful JSON write followed by a missing or inconsistent HTML report.
+stub="${work_dir}/inconsistent"
+cat > "${stub}" <<'EOF'
+#!/usr/bin/env bash
+output="${!#}"
+if [[ "${output}" == *.json ]]; then
+  echo '{}' > "${output}"
+elif [[ "${output}" == */disagree/* ]]; then
+  echo '<html></html>' > "${output}"
+  exit 1
+fi
+EOF
+chmod +x "${stub}"
+for mode in missing-html disagree; do
+  target="${work_dir}/${mode}"
+  expect_status 2 "${shell_binary}" "${wrapper}" "${stub}" \
+    "${repo_root}/testdata/baseline.json" "${repo_root}/testdata/candidate.json" "${target}"
+  if [[ -e "${target}/tracedelta-report.json" || -e "${target}/tracedelta-report.html" ]]; then
+    printf 'CI smoke: %s left a partial report.\n' "${mode}" >&2
+    exit 1
+  fi
+done
+
 printf 'TraceDelta generic CI smoke passed.\n'

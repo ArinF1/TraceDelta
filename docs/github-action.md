@@ -1,8 +1,8 @@
 # GitHub Action
 
-TraceDelta's v0.1 Action compares two caller-supplied local trace artifacts. It does not collect telemetry, download artifacts, comment on pull requests, use repository write access, or require a secret.
+Use [the pull request workflow](../examples/github-action/compare.yml) to compare two trace files, upload the reports, then fail the job if TraceDelta finds differences. Supply both files on the runner before the comparison step. The example uses synthetic fixtures.
 
-Pin the Action to a versioned release ref and install the matching Go toolchain before invoking it:
+The Action builds the CLI from the source at the selected ref. Use a runner with Bash and Go 1.26. The following steps assume both files are already available.
 
 ```yaml
 - uses: actions/setup-go@v6
@@ -10,17 +10,19 @@ Pin the Action to a versioned release ref and install the matching Go toolchain 
     go-version: "1.26.x"
 
 - id: tracedelta
-  continue-on-error: true
-  uses: ArinF1/TraceDelta@v0.1.0
+  uses: ArinF1/TraceDelta@v1.0.0
   with:
     baseline: artifacts/baseline.json
     candidate: artifacts/candidate.json
-    report-directory: tracedelta-reports
+
+- name: Fail on behavioral differences
+  if: steps.tracedelta.outputs.exit-code == '1'
+  run: exit 1
 ```
 
-The composite Action builds TraceDelta from `github.action_path`, which is the source snapshot selected by the caller's `uses: ...@REF`. It never runs a similarly named binary from the caller workspace or `PATH`. Go is the only runtime prerequisite for v0.1; release-binary consumption can be considered after the release workflow exists.
+A comparison with findings succeeds as an Action step so you can upload the reports before enforcing the result. A tool error fails the step directly. The full workflow uses `continue-on-error` with an explicit final check to handle both outcomes.
 
-The complete [pull-request workflow example](../examples/github-action/compare.yml) uses `contents: read`, disables persisted checkout credentials, passes no secret, uploads reports after both pass and regression results, and enforces the final outcome in a separate step. `pull_request` workflows use the same unprivileged flow for fork contributions; do not replace it with `pull_request_target` or expose secrets to candidate-controlled code.
+For pull requests from forks, use `pull_request` with `contents: read`, disable persisted checkout credentials, and keep secrets out of the job. The Action needs no write access.
 
 ## Inputs
 
@@ -44,12 +46,6 @@ The complete [pull-request workflow example](../examples/github-action/compare.y
 | `json-report` | JSON report path for completed comparisons. |
 | `html-report` | Standalone HTML report path for completed comparisons. |
 
-No differences and behavioral differences both complete the Action step so callers can upload the terminal text, JSON, and standalone HTML reports; inspect `exit-code` and fail the later policy gate on `1`. A tool/input failure writes `outcome=error` and `exit-code=2`, then fails the Action step. Use `continue-on-error: true` on the Action and an `if: always()` gate, as the full example does, to distinguish it from regression `1`. Upload reports only when the output code is `0` or `1`; exit `2` preserves no report.
+Upload reports only for exit codes `0` and `1`. Exit `2` leaves no reports. Empty captures and files exceeding the [CLI input limits](cli-spec.md#input-safety-envelope) produce this error.
 
-The source candidate for v1 also treats empty captures and inputs outside the
-CLI's 32 MiB/10,000-span/64-attribute-depth/1,024-parent-link envelope as
-tool/input failures. This is intentional: a broken capture must not appear as a
-passing comparison. The documented `v0.1.0` Action remains the latest
-published ref until the separate v1 release task succeeds.
-
-Paths and attribute keys are passed through shell arrays rather than evaluated as shell source. Treat source traces and generated reports as sensitive despite built-in redaction: use synthetic or sanitized artifacts, short retention, and restricted artifact access, and never print their contents into the job log.
+Use synthetic or sanitized traces. Restrict artifact access, keep retention short, and avoid printing reports in job logs. See [privacy and security](privacy-and-security.md).

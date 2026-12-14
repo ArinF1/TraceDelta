@@ -28,39 +28,22 @@ jobs:
           go-version: "1.26.x"
           cache: true
 
-      - name: Verify formatting
-        shell: bash
-        run: |
-          unformatted="$(find . -type f -name '*.go' ! -path './vendor/*' -exec gofmt -l {} + | sort)"
-          if [[ -n "${unformatted}" ]]; then
-            printf 'The following files require gofmt:\n%s\n' "${unformatted}" >&2
-            exit 1
-          fi
-
-      - name: Run tests
-        run: go test ./...
+      - name: Check formatting, test, vet, and build
+        run: make check
 
       - name: Run bounded fuzz smoke
-        shell: bash
-        run: bash ./scripts/fuzz-smoke.sh
-
-      - name: Run go vet
-        run: go vet ./...
-
-      - name: Build CLI
-        run: go build ./cmd/tracedelta
+        run: make test-fuzz-smoke
 
       - name: Smoke-test generic CI comparison
         shell: bash
-        run: bash ./scripts/ci-compare.smoke.sh ./tracedelta
+        run: bash ./scripts/ci-compare.smoke.sh ./bin/tracedelta
 
       - name: Smoke-test Action entry point
         shell: bash
-        run: bash ./scripts/run-action.smoke.sh ./tracedelta
+        run: bash ./scripts/run-action.smoke.sh ./bin/tracedelta
 
       - name: Smoke-test five-target release bundle
-        shell: bash
-        run: bash ./scripts/build-release.smoke.sh
+        run: make test-release-smoke
 
       - id: local-action-pass
         name: Exercise passing local composite Action

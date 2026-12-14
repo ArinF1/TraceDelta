@@ -36,6 +36,6 @@ The reader and file comparisons must be identical or the example fails. Output c
 
 ## Important boundary
 
-The tiny server in [`server.go`](server.go) is an educational fixture server, not an OpenTelemetry collector and not automatic instrumentation. It hand-builds deterministic, synthetic OTLP/HTTP JSON so each TraceDelta behavior is easy to inspect. TraceDelta itself still performs no network calls, starts no applications, and collects no telemetry. In a real integration, your application and OpenTelemetry setup produce the sanitized baseline and candidate exports before you call this API.
+The tiny server in [`server.go`](server.go) is an educational fixture server, not an OpenTelemetry collector and not automatic instrumentation. It uses the [shared checkout fixture encoder](../internal/checkout/trace.go) to build synthetic OTLP/HTTP JSON so each TraceDelta behavior is easy to inspect. TraceDelta itself still performs no network calls, starts no applications, and collects no telemetry. In a real integration, your application and OpenTelemetry setup produce the sanitized baseline and candidate exports before you call this API.
 
 The example server binds only to an ephemeral loopback address for the life of the command. Its client has a two-second timeout and a 1 MiB response limit. It uses only the Go standard library and contains no credentials, personal data, or production traces.
