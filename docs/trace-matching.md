@@ -2,9 +2,9 @@
 
 Matching answers which baseline operation corresponds to which candidate operation. It is deliberately separate from diffing: a diff rule should not have to guess whether two spans describe the same work.
 
-## Implemented now
+## How matching works
 
-Trace matching now runs before span matching. It groups normalized traces by their root operation set: root span name, service, kind, and the fixed safe HTTP/RPC attribute projection. Within a repeated-operation group it first pairs unique exact structures, then accepts only mutual unique-best structural-overlap pairs. Status, duration, generated IDs, wall-clock timestamps, and input order never establish trace identity.
+TraceDelta pairs traces before matching their spans. It groups normalized traces by their root operation set: root span name, service, kind, and the fixed safe HTTP/RPC attribute projection. Within a repeated-operation group it first pairs unique exact structures, then accepts only mutual unique-best structural-overlap pairs. Status, duration, generated IDs, wall-clock timestamps, and input order never establish trace identity.
 
 Each trace pair records the non-sensitive signal categories that justified it plus the structural-overlap count; trace-derived attribute values are not copied into evidence. Groups present on only one side become added or removed traces. If multiple candidates remain indistinguishable, matching returns a typed ambiguity error with counts and signal categories rather than guessing or exposing trace values.
 
@@ -60,13 +60,13 @@ A score is an implementation detail unless it can be explained. Reports should p
 
 ## Ambiguity and unmatched items
 
-When trace or span candidates remain indistinguishable after supported signals, TraceDelta returns a typed comparison error. The current diagnostic reports only baseline/candidate counts and the safe signal categories considered. Configurable ambiguity policy and richer diagnostics remain after v1 under TD-017.
+When trace or span candidates remain indistinguishable after supported signals, TraceDelta returns a typed comparison error. The current diagnostic reports only baseline/candidate counts and the safe signal categories considered. [TD-017](tasks.md#td-017--explain-ambiguous-matches) tracks richer diagnostics.
 
 Items with no credible candidate become added or removed at the appropriate trace/span level. A low-confidence forced match is worse than an honest unmatched result because it can fabricate status, latency, or relationship changes.
 
 ## Matching sequence
 
-1. Parse and validate both exports.
+1. Parse, validate, and redact each export.
 2. Resolve each trace's internal parent relationships while IDs are available.
 3. Normalize unstable values and canonicalize supported attributes.
 4. Build trace fingerprints and candidate groups.

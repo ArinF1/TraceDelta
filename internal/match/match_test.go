@@ -165,6 +165,46 @@ func TestSpansPairsDuplicateSiblingsByTraceLocalOrder(t *testing.T) {
 	}
 }
 
+func TestSpansReservesExactRanksBeforePairingRemainingSiblings(t *testing.T) {
+	trace := func(ranks ...int) model.NormalizedTrace {
+		var result model.NormalizedTrace
+		for i, rank := range ranks {
+			child := span("work", "CLIENT", model.ParentReference{Kind: model.ParentRoot}, rank)
+			child.Occurrence = i
+			result.Spans = append(result.Spans, child)
+		}
+		return result
+	}
+	compare := func(left, right model.NormalizedTrace) (Result, error) {
+		return Spans(TraceResult{Paired: []TracePair{{Baseline: left, Candidate: right}}})
+	}
+	got, err := compare(trace(4, 1, 2), trace(2, 5, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]int{1: 3, 2: 2, 4: 5}
+	for _, pair := range got.Paired {
+		rank := pair.Baseline.StartOrder
+		if want[rank] != pair.Candidate.StartOrder {
+			t.Fatalf("unexpected rank pair %d -> %d", rank, pair.Candidate.StartOrder)
+		}
+		delete(want, rank)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing rank pairs %v", want)
+	}
+
+	got, err = compare(trace(2), trace(2, 3, 3))
+	if err != nil || len(got.Added) != 2 || len(got.Paired) != 1 {
+		t.Fatalf("unmatched duplicates should be additions: %#v, %v", got, err)
+	}
+	_, err = compare(trace(2, 4), trace(2, 3, 3))
+	var ambiguity *SpanAmbiguityError
+	if !errors.As(err, &ambiguity) || ambiguity.BaselineCount != 1 || ambiguity.CandidateCount != 2 {
+		t.Fatalf("expected ambiguity only for remaining siblings, got %v", err)
+	}
+}
+
 func TestSpansPairsRepeatedNamesUnderMatchedParentsWithoutReuse(t *testing.T) {
 	root := span("request", "SERVER", model.ParentReference{Kind: model.ParentRoot}, 0)
 	branchA := span("branch.a", "INTERNAL", model.ParentReference{Kind: model.ParentSpan, SpanIndex: 0}, 1)

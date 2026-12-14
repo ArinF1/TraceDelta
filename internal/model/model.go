@@ -93,7 +93,6 @@ type Span struct {
 	ResourceSchemaURL      string
 	Scope                  InstrumentationScope
 	ScopeSchemaURL         string
-	InputOrder             int
 }
 
 // Trace groups spans that shared a trace ID in the input document.
@@ -107,7 +106,7 @@ type Snapshot struct {
 	Traces []Trace
 }
 
-// SpanKey contains the stable fields used by the initial span matcher.
+// SpanKey contains the stable service, operation, and kind used to match spans.
 type SpanKey struct {
 	ServiceName string
 	Name        string
@@ -143,9 +142,8 @@ type NormalizedAttribute struct {
 }
 
 // NormalizedSpan contains deterministic fields used for comparison.
-// Occurrence remains global to a snapshot for compatibility with the initial
-// flat span matcher. StartOrder is a dense rank within one trace; equal source
-// timestamps share a rank.
+// Occurrence is counted per key across the snapshot. StartOrder is a dense
+// rank within one trace, with equal timestamps sharing a rank.
 type NormalizedSpan struct {
 	Key        SpanKey
 	Occurrence int

@@ -1,6 +1,6 @@
 # MatterHarbor latency demo
 
-**On GitHub:** Once the workflow is on the default branch, open **Actions → MatterHarbor latency demo → Run workflow**. Download `matterharbor-reports` from the run summary and open the slowed comparison’s HTML report. The control should have zero findings. The delayed run should have one duration finding for `MatterHarbor.Api`’s `GET /api/cases/` span.
+Open **Actions → MatterHarbor latency demo → Run workflow** on GitHub. Download `matterharbor-reports` from the run summary and open the slowed comparison’s HTML report. The control should have zero findings. The delayed run should have one duration finding for `MatterHarbor.Api`’s `GET /api/cases/` span.
 
 The demo starts the [pinned MatterHarbor API](https://github.com/ArinF1/MatterHarbor/blob/688f3afadffffae4baa9c31738a5e1dd2d7c247e/src/MatterHarbor.Api/Program.cs#L186-L195) in Development with a disposable loopback PostgreSQL cluster. Its fictional Alex persona lists one seeded streetlight repair case. Three fresh API processes serve that same request. Only the last build has the [one-second handler delay](delay.patch).
 

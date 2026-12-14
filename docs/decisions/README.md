@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Architecture decision records (ADRs) preserve decisions that materially constrain TraceDelta's design, public behavior, security posture, or future work. They explain why the repository looks the way it does so a later session does not need chat history.
+Architecture decision records (ADRs) explain the design choices behind TraceDelta's public behavior and security guarantees.
 
 ## Index
 

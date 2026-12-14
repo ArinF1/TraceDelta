@@ -1,7 +1,9 @@
 package main
 
-func exampleScenario() []spanSpec {
-	return []spanSpec{
+import "github.com/ArinF1/TraceDelta/examples/internal/checkout"
+
+func exampleScenario() []checkout.Span {
+	return []checkout.Span{
 		{
 			Name:       "checkout.handle",
 			SpanID:     rootSpanID,

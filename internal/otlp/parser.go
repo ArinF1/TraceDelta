@@ -234,7 +234,6 @@ func convertDocuments(documents []exportDocument) (model.Snapshot, error) {
 	result := model.Snapshot{}
 	traceIndexes := make(map[string]int)
 	seenSpans := make(map[string]struct{})
-	inputOrder := 0
 	for recordIndex, document := range documents {
 		snapshot, err := convert(document)
 		if err != nil {
@@ -253,8 +252,6 @@ func convertDocuments(documents []exportDocument) (model.Snapshot, error) {
 					return model.Snapshot{}, fmt.Errorf("validate OTLP JSON record[%d]: duplicate spanId within its trace", recordIndex)
 				}
 				seenSpans[identity] = struct{}{}
-				span.InputOrder = inputOrder
-				inputOrder++
 				result.Traces[traceIndex].Spans = append(result.Traces[traceIndex].Spans, span)
 			}
 		}
@@ -266,7 +263,6 @@ func convert(document exportDocument) (model.Snapshot, error) {
 	snapshot := model.Snapshot{}
 	traceIndexes := make(map[string]int)
 	seenSpans := make(map[string]struct{})
-	inputOrder := 0
 
 	for resourceIndex, encodedResourceSpans := range document.ResourceSpans {
 		resourceContext, serviceName, err := convertResource(encodedResourceSpans.Resource)
@@ -299,8 +295,6 @@ func convert(document exportDocument) (model.Snapshot, error) {
 					return model.Snapshot{}, fmt.Errorf("validate OTLP JSON: %s: duplicate spanId within its trace", path)
 				}
 				seenSpans[identity] = struct{}{}
-				span.InputOrder = inputOrder
-				inputOrder++
 
 				traceIndex, exists := traceIndexes[span.TraceID]
 				if !exists {

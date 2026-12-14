@@ -27,7 +27,7 @@ jobs:
       - id: tracedelta
         name: Compare traces
         continue-on-error: true
-        uses: ArinF1/TraceDelta@v0.1.0
+        uses: ArinF1/TraceDelta@v1.0.0
         with:
           baseline: testdata/baseline.json
           candidate: testdata/candidate.json

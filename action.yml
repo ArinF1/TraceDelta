@@ -1,5 +1,5 @@
 name: TraceDelta comparison
-description: Compare baseline and candidate OpenTelemetry trace artifacts and produce safe JSON and HTML reports.
+description: Compare baseline and candidate OpenTelemetry trace artifacts and produce text, JSON, and HTML reports.
 author: TraceDelta contributors
 
 inputs:
@@ -10,7 +10,7 @@ inputs:
     description: Path to the candidate OTLP JSON or trace-only File Exporter JSONL artifact.
     required: true
   report-directory:
-    description: New directory in which to create the JSON and HTML reports.
+    description: New directory in which to create the text, JSON, and HTML reports.
     required: false
     default: tracedelta-reports
   duration-threshold:

@@ -261,3 +261,15 @@ Use this shape:
 - **Scope:** TD-040 adds a separate local example with two fictional documents, lexical retrieval, a deterministic generator, and baseline and retrieval-bypass scenarios.
 - **Validation:** The Go 1.26.12 Windows gate and focused race test passed. Both runs printed the same answer. The first replay's assertion counted a summary line as a finding. The corrected replay verified a passing control and exactly one removed `rag.retrieve` span with exit `1`.
 - **Next:** TD-041 records a separate retrieval-quality evaluation task.
+
+## 2026-12-14 — Simplify the v1.0 documentation
+
+TD-042 shortened the README and contributor guides, retired the completed roadmap, condensed the backlog, and updated the Action examples to v1.0.0. The historical demos retain their original release references.
+
+Windows formatting, tests, vet, and build passed before and after the edits. The initial Go cache warning cleared with normal cache access. The CLI reproduced the README output, generated HTML, and returned the expected codes 0, 1, and 2. Local links, project records, and example fields against the tagged Action passed validation. Hosted workflows were not run.
+
+## 2026-12-14 — Repository cleanup
+
+TD-043 simplified matching, shared the checkout fixture encoder, and removed obsolete recording and project-state tools. All six example artifacts matched byte for byte. A temporary comparison against the original matcher agreed on 115,600 sibling groups.
+
+The Windows checks, race suite, module checks, Python tests, fuzzing, and both CI smoke scripts passed. Make initially picked up the temporary comparison test as a standalone package and passed after its removal. Workflow YAML and Make targets were checked locally. Hosted jobs and five-platform packaging were not run for this cleanup.

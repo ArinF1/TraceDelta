@@ -56,14 +56,10 @@ ls -l "${demo_root}/tracedelta-report.txt" "${demo_root}/reports/"*
 
 The expected findings are `ADDED inventory.reserve`, `REMOVED cache.get`, `checkout.handle OK -> ERROR`, and `payment.charge 40ms -> 70ms` under the default `20%` and `10ms` thresholds.
 
-## Reproduce the recording
+## Recording source
 
-On Windows with Microsoft Edge installed, render the self-contained recording source and verify its media duration:
+The [v1.0.0 source archive](https://github.com/ArinF1/TraceDelta/archive/refs/tags/v1.0.0.zip) preserves the [recording script](https://github.com/ArinF1/TraceDelta/blob/v1.0.0/scripts/record-demo.ps1), [HTML source, WebM helper, and license](https://github.com/ArinF1/TraceDelta/tree/v1.0.0/docs/demo). To recreate the video on Windows with Microsoft Edge, extract that archive and run the following from its root.
 
 ```powershell
-powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass `
-  -File .\scripts\record-demo.ps1 `
-  -OutputDirectory C:\tmp\tracedelta-demo
+.\scripts\record-demo.ps1 -OutputDirectory C:\tmp\tracedelta-demo
 ```
-
-The script refuses to overwrite an existing output, records the local canvas in real time, repairs streamed WebM duration metadata, and rejects any recording outside 45–60 seconds. The source is [`demo/recording.html`](demo/recording.html). Its local duration repair helper is vendored from MIT-licensed [`fix-webm-duration` 1.0.6](https://github.com/yusitnikov/fix-webm-duration); the upstream license is retained beside the source.

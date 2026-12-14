@@ -51,61 +51,36 @@ if ! mkdir -- "${report_dir}"; then
   exit 2
 fi
 
-json_report="${report_dir}/tracedelta-report.json"
-html_report="${report_dir}/tracedelta-report.html"
+status=""
+for format in json html; do
+  report="${report_dir}/tracedelta-report.${format}"
+  "${binary}" compare \
+    --baseline "${baseline}" \
+    --candidate "${candidate}" \
+    "${compare_options[@]}" \
+    --format "${format}" \
+    --output "${report}"
+  code=$?
 
-remove_partial_reports() {
-  rm -f -- "${json_report}" "${html_report}"
-}
-
-"${binary}" compare \
-  --baseline "${baseline}" \
-  --candidate "${candidate}" \
-  "${compare_options[@]}" \
-  --format json \
-  --output "${json_report}"
-json_status=$?
-
-if [[ "${json_status}" -ne 0 && "${json_status}" -ne 1 ]]; then
-  remove_partial_reports
-  printf 'TraceDelta CI: comparison failed while producing JSON (exit %d); no reports were preserved.\n' "${json_status}" >&2
+  if [[ "${code}" -ne 0 && "${code}" -ne 1 ]]; then
+    printf 'TraceDelta CI: comparison failed while producing %s (exit %d).\n' "${format}" "${code}" >&2
+  elif [[ ! -s "${report}" ]]; then
+    printf 'TraceDelta CI: missing or empty %s report.\n' "${format}" >&2
+  elif [[ -n "${status}" && "${status}" != "${code}" ]]; then
+    printf 'TraceDelta CI: report runs disagreed on the comparison result.\n' >&2
+  else
+    status="${code}"
+    continue
+  fi
+  rm -f -- "${report_dir}/tracedelta-report.json" "${report_dir}/tracedelta-report.html"
   exit 2
-fi
-if [[ ! -s "${json_report}" ]]; then
-  remove_partial_reports
-  printf 'TraceDelta CI: JSON report was not created; no reports were preserved.\n' >&2
-  exit 2
-fi
+done
 
-"${binary}" compare \
-  --baseline "${baseline}" \
-  --candidate "${candidate}" \
-  "${compare_options[@]}" \
-  --format html \
-  --output "${html_report}"
-html_status=$?
-
-if [[ "${html_status}" -ne 0 && "${html_status}" -ne 1 ]]; then
-  remove_partial_reports
-  printf 'TraceDelta CI: comparison failed while producing HTML (exit %d); no reports were preserved.\n' "${html_status}" >&2
-  exit 2
-fi
-if [[ ! -s "${html_report}" ]]; then
-  remove_partial_reports
-  printf 'TraceDelta CI: HTML report was not created; no reports were preserved.\n' >&2
-  exit 2
-fi
-if [[ "${json_status}" -ne "${html_status}" ]]; then
-  remove_partial_reports
-  printf 'TraceDelta CI: report runs disagreed on the comparison result; no reports were preserved.\n' >&2
-  exit 2
-fi
-
-printf 'TraceDelta CI: JSON report: %s\n' "${json_report}"
-printf 'TraceDelta CI: HTML report: %s\n' "${html_report}"
-if [[ "${json_status}" -eq 1 ]]; then
+printf 'TraceDelta CI: JSON report: %s/tracedelta-report.json\n' "${report_dir}"
+printf 'TraceDelta CI: HTML report: %s/tracedelta-report.html\n' "${report_dir}"
+if [[ "${status}" -eq 1 ]]; then
   printf 'TraceDelta CI: behavioral differences detected.\n'
 else
   printf 'TraceDelta CI: no behavioral differences detected.\n'
 fi
-exit "${json_status}"
+exit "${status}"

@@ -4,6 +4,8 @@ package match
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/ArinF1/TraceDelta/internal/model"
@@ -460,13 +462,6 @@ type spanDescriptor struct {
 	index       int
 	span        model.NormalizedSpan
 	semanticKey string
-	orderKey    string
-}
-
-type spanGroupResult struct {
-	pairs              [][2]int
-	remainingBaseline  []int
-	remainingCandidate []int
 }
 
 type readySpan struct {
@@ -504,84 +499,54 @@ func pairSpans(baseline, candidate []model.NormalizedSpan, result *Result) error
 	baselineReady := initialReadySpans(baselineDescriptors)
 	candidateReady := initialReadySpans(candidateDescriptors)
 	nextParentPair := 0
-
-	for len(baselineReady) > 0 && len(candidateReady) > 0 {
-		baselineGroups := readySpanGroups(baselineDescriptors, baselineReady)
-		candidateGroups := readySpanGroups(candidateDescriptors, candidateReady)
-		keys := sharedSortedKeys(baselineGroups, candidateGroups)
-		nextBaselineReady := make([]readySpan, 0)
-		nextCandidateReady := make([]readySpan, 0)
-		for _, key := range keys {
-			group, err := pairSpanGroup(
-				baselineDescriptors,
-				candidateDescriptors,
-				baselineGroups[key],
-				candidateGroups[key],
-			)
+	// Both passes use the same one-to-one pairing and evidence rules. Only
+	// parent-aware matches make another level of children eligible.
+	pairGroups := func(left, right map[string][]int, parentAware bool) error {
+		for _, key := range sharedSortedKeys(left, right) {
+			pairs, err := pairSpanGroup(baselineDescriptors, candidateDescriptors, left[key], right[key])
 			if err != nil {
 				return err
 			}
-			for _, indexes := range group.pairs {
-				baselineIndex := indexes[0]
-				candidateIndex := indexes[1]
-				if usedBaseline[baselineIndex] || usedCandidate[candidateIndex] {
+			for _, pair := range pairs {
+				i, j := pair[0], pair[1]
+				if usedBaseline[i] || usedCandidate[j] {
 					continue
 				}
-				usedBaseline[baselineIndex] = true
-				usedCandidate[candidateIndex] = true
+				usedBaseline[i], usedCandidate[j] = true, true
+				signals := spanSignals(baseline[i], parentAware, baseline[i].StartOrder != candidate[j].StartOrder)
+				result.Paired = append(result.Paired, SpanPair{
+					Baseline: baseline[i], Candidate: candidate[j],
+					Evidence: SpanMatchEvidence{Signals: signals},
+				})
+				if !parentAware {
+					continue
+				}
 				context := fmt.Sprintf("parent:%d", nextParentPair)
 				nextParentPair++
-				result.Paired = append(result.Paired, SpanPair{
-					Baseline:  baseline[baselineIndex],
-					Candidate: candidate[candidateIndex],
-					Evidence: SpanMatchEvidence{Signals: spanSignals(
-						baseline[baselineIndex],
-						true,
-						baseline[baselineIndex].StartOrder != candidate[candidateIndex].StartOrder,
-					)},
-				})
-				for _, childIndex := range baselineChildren[baselineIndex] {
-					nextBaselineReady = append(nextBaselineReady, readySpan{index: childIndex, context: context})
+				for _, child := range baselineChildren[i] {
+					baselineReady = append(baselineReady, readySpan{index: child, context: context})
 				}
-				for _, childIndex := range candidateChildren[candidateIndex] {
-					nextCandidateReady = append(nextCandidateReady, readySpan{index: childIndex, context: context})
+				for _, child := range candidateChildren[j] {
+					candidateReady = append(candidateReady, readySpan{index: child, context: context})
 				}
 			}
 		}
-		baselineReady = nextBaselineReady
-		candidateReady = nextCandidateReady
+		return nil
 	}
 
-	baselineGroups := unmatchedSpanGroups(baselineDescriptors, usedBaseline)
-	candidateGroups := unmatchedSpanGroups(candidateDescriptors, usedCandidate)
-	for _, key := range sharedSortedKeys(baselineGroups, candidateGroups) {
-		group, err := pairSpanGroup(
-			baselineDescriptors,
-			candidateDescriptors,
-			baselineGroups[key],
-			candidateGroups[key],
-		)
-		if err != nil {
+	for len(baselineReady) > 0 && len(candidateReady) > 0 {
+		left := readySpanGroups(baselineDescriptors, baselineReady)
+		right := readySpanGroups(candidateDescriptors, candidateReady)
+		baselineReady, candidateReady = baselineReady[:0], candidateReady[:0]
+		if err := pairGroups(left, right, true); err != nil {
 			return err
 		}
-		for _, indexes := range group.pairs {
-			baselineIndex := indexes[0]
-			candidateIndex := indexes[1]
-			if usedBaseline[baselineIndex] || usedCandidate[candidateIndex] {
-				continue
-			}
-			usedBaseline[baselineIndex] = true
-			usedCandidate[candidateIndex] = true
-			result.Paired = append(result.Paired, SpanPair{
-				Baseline:  baseline[baselineIndex],
-				Candidate: candidate[candidateIndex],
-				Evidence: SpanMatchEvidence{Signals: spanSignals(
-					baseline[baselineIndex],
-					false,
-					baseline[baselineIndex].StartOrder != candidate[candidateIndex].StartOrder,
-				)},
-			})
-		}
+	}
+
+	left := unmatchedSpanGroups(baselineDescriptors, usedBaseline)
+	right := unmatchedSpanGroups(candidateDescriptors, usedCandidate)
+	if err := pairGroups(left, right, false); err != nil {
+		return err
 	}
 
 	for index, span := range baseline {
@@ -607,7 +572,6 @@ func describeSpans(spans []model.NormalizedSpan) []spanDescriptor {
 				Key        model.SpanKey
 				Attributes string
 			}{Key: span.Key, Attributes: encodeAttributes(span.Attributes)}),
-			orderKey: encode(span),
 		}
 	}
 	return result
@@ -680,65 +644,37 @@ func sharedSortedKeys(left, right map[string][]int) []string {
 func pairSpanGroup(
 	baseline, candidate []spanDescriptor,
 	baselineIndexes, candidateIndexes []int,
-) (spanGroupResult, error) {
-	result := spanGroupResult{}
-	usedBaseline := make(map[int]bool, len(baselineIndexes))
-	usedCandidate := make(map[int]bool, len(candidateIndexes))
-	baselineStarts := indexesByStartOrder(baseline, baselineIndexes)
-	candidateStarts := indexesByStartOrder(candidate, candidateIndexes)
-	startOrders := make([]int, 0, len(baselineStarts))
-	for startOrder := range baselineStarts {
-		startOrders = append(startOrders, startOrder)
-	}
-	sort.Ints(startOrders)
-	for _, startOrder := range startOrders {
-		baselineAtStart := baselineStarts[startOrder]
-		candidateAtStart := candidateStarts[startOrder]
-		if len(baselineAtStart) != 1 || len(candidateAtStart) != 1 {
-			continue
-		}
-		baselineIndex := baselineAtStart[0]
-		candidateIndex := candidateAtStart[0]
-		usedBaseline[baselineIndex] = true
-		usedCandidate[candidateIndex] = true
-		result.pairs = append(result.pairs, [2]int{baselineIndex, candidateIndex})
+) ([][2]int, error) {
+	if len(baselineIndexes) == 1 && len(candidateIndexes) == 1 {
+		return [][2]int{{baselineIndexes[0], candidateIndexes[0]}}, nil
 	}
 
-	for _, index := range baselineIndexes {
-		if !usedBaseline[index] {
-			result.remainingBaseline = append(result.remainingBaseline, index)
+	// Reserve unique exact ranks before pairing the remaining siblings in order.
+	left := indexesByStartOrder(baseline, baselineIndexes)
+	right := indexesByStartOrder(candidate, candidateIndexes)
+	var pairs [][2]int
+	for _, rank := range slices.Sorted(maps.Keys(left)) {
+		if len(left[rank]) == 1 && len(right[rank]) == 1 {
+			pairs = append(pairs, [2]int{left[rank][0], right[rank][0]})
+			delete(left, rank)
+			delete(right, rank)
 		}
 	}
-	for _, index := range candidateIndexes {
-		if !usedCandidate[index] {
-			result.remainingCandidate = append(result.remainingCandidate, index)
-		}
+	remainingLeft := len(baselineIndexes) - len(pairs)
+	remainingRight := len(candidateIndexes) - len(pairs)
+	if remainingLeft == 0 || remainingRight == 0 {
+		return pairs, nil
 	}
-	if len(result.remainingBaseline) == 0 || len(result.remainingCandidate) == 0 {
-		return result, nil
+	// A repeated rank on either side would require an arbitrary tie-break.
+	if len(left) != remainingLeft || len(right) != remainingRight {
+		return nil, &SpanAmbiguityError{BaselineCount: remainingLeft, CandidateCount: remainingRight}
 	}
-	if hasDuplicateStartOrder(baseline, result.remainingBaseline) || hasDuplicateStartOrder(candidate, result.remainingCandidate) {
-		return spanGroupResult{}, &SpanAmbiguityError{
-			BaselineCount:  len(result.remainingBaseline),
-			CandidateCount: len(result.remainingCandidate),
-		}
+	leftRanks := slices.Sorted(maps.Keys(left))
+	rightRanks := slices.Sorted(maps.Keys(right))
+	for i := range min(len(leftRanks), len(rightRanks)) {
+		pairs = append(pairs, [2]int{left[leftRanks[i]][0], right[rightRanks[i]][0]})
 	}
-
-	sortSpanIndexes(baseline, result.remainingBaseline)
-	sortSpanIndexes(candidate, result.remainingCandidate)
-	pairCount := len(result.remainingBaseline)
-	if len(result.remainingCandidate) < pairCount {
-		pairCount = len(result.remainingCandidate)
-	}
-	for index := 0; index < pairCount; index++ {
-		result.pairs = append(result.pairs, [2]int{
-			result.remainingBaseline[index],
-			result.remainingCandidate[index],
-		})
-	}
-	result.remainingBaseline = result.remainingBaseline[pairCount:]
-	result.remainingCandidate = result.remainingCandidate[pairCount:]
-	return result, nil
+	return pairs, nil
 }
 
 func indexesByStartOrder(spans []spanDescriptor, indexes []int) map[int][]int {
@@ -748,29 +684,6 @@ func indexesByStartOrder(spans []spanDescriptor, indexes []int) map[int][]int {
 		result[startOrder] = append(result[startOrder], index)
 	}
 	return result
-}
-
-func hasDuplicateStartOrder(spans []spanDescriptor, indexes []int) bool {
-	seen := make(map[int]struct{}, len(indexes))
-	for _, index := range indexes {
-		startOrder := spans[index].span.StartOrder
-		if _, exists := seen[startOrder]; exists {
-			return true
-		}
-		seen[startOrder] = struct{}{}
-	}
-	return false
-}
-
-func sortSpanIndexes(spans []spanDescriptor, indexes []int) {
-	sort.Slice(indexes, func(i, j int) bool {
-		left := spans[indexes[i]]
-		right := spans[indexes[j]]
-		if left.span.StartOrder != right.span.StartOrder {
-			return left.span.StartOrder < right.span.StartOrder
-		}
-		return left.orderKey < right.orderKey
-	})
 }
 
 func spanSignals(span model.NormalizedSpan, parentAware, occurrence bool) []string {

@@ -1,29 +1,10 @@
 # Development guide
 
-## Prerequisites
-
-- Go 1.26, which was the newest stable toolchain used when the repository was initialized.
-- Git.
-- GNU Make for the documented convenience targets.
-- Bash for `scripts/check.sh` on Unix-like systems.
-- Windows PowerShell 5.1 for the bounded native `scripts/check.ps1` entry point on Windows.
-
-TraceDelta deliberately has no database, container stack, frontend toolchain, or external service dependency.
-
 ## First checkout
 
-From the repository root:
+Install Git and Go 1.26. Run `make check` or `./scripts/check.sh` with Bash on Unix, or `.\scripts\check.ps1` with Windows PowerShell 5.1. These commands check formatting, run tests and vet, and build the CLI. GNU Make is optional.
 
-```bash
-go version
-go mod download
-go test ./...
-go vet ./...
-go build ./cmd/tracedelta
-go run ./cmd/tracedelta version
-```
-
-Run existing tests before changing code. If the starting state fails, record the exact failure before attempting a task so it is not confused with a regression.
+See [Contributing](../CONTRIBUTING.md) for the review process and [Architecture](architecture.md) for the package map.
 
 ## Common commands
 
@@ -52,34 +33,6 @@ On Windows, run the equivalent native check from any working directory:
 ```
 
 The Windows script runs formatting verification, tests, vet, and build serially. It uses the normal shared Go cache, rejects overlapping checks for the same repository, removes its temporary executable, and defaults to a 300-second timeout for each Go command. Use `-CommandTimeoutSeconds <seconds>` only when a different positive bound is intentional. Changes to the watchdog itself must also pass `scripts/check.tests.ps1`.
-
-Some automation clients yield a still-running command cell after their polling window and return a cell identifier. Resume that same cell with the client's wait operation and use its final exit result; a yielded cell alone does not show that `go vet` or another child process is hung.
-
-## Repository map
-
-- `cmd/tracedelta/`: process entry point and CLI adaptation.
-- `internal/`: non-public domain, parser, normalization, matching, diff, and reporting code.
-- `pkg/tracedelta/`: deliberately small public orchestration package.
-- `testdata/`: synthetic, publishable fixture data.
-- `docs/`: product contracts, architecture, state, tasks, and ADRs.
-- `examples/`: documented user workflows.
-- `.github/`: contribution templates and continuous integration.
-
-Read [`../AGENTS.md`](../AGENTS.md) before making changes. It defines the required project-memory and end-of-session workflow.
-
-## Development workflow
-
-1. Read the project memory and relevant ADRs.
-2. Run the current test suite.
-3. Choose one task from [`tasks.md`](tasks.md), normally the first unblocked item in **Now**.
-4. Make the smallest coherent change that meets its acceptance criteria.
-5. Add tests that fail without the behavioral change.
-6. Run focused tests while iterating, then the full repository checks (`./scripts/check.sh` or `.\scripts\check.ps1` for the host platform).
-7. Update public documentation and project-state files.
-8. Review `git diff` and `git status` for accidental files or sensitive data.
-9. Append a session-log entry.
-
-Do not bundle opportunistic refactors with a behavior change. Add a separately prioritized task when the refactor is genuinely useful.
 
 ## Go conventions
 
