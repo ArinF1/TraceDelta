@@ -1,10 +1,14 @@
-# Development guide
+# Contributing to TraceDelta
+
+Start with an [issue](https://github.com/ArinF1/TraceDelta/issues) describing the trace you want to compare and the result you expect. For security concerns, [report privately](SECURITY.md).
+
+Branch from `main`. Keep each pull request focused, link the issue and include your test results. See the [package map](../docs/architecture.md), [comparison rules](../docs/trace-matching.md) and [compatibility policy](../docs/release-process.md#versioning).
+
+Participation follows the [code of conduct](CODE_OF_CONDUCT.md). Contributions use the [MIT license](../LICENSE).
 
 ## First checkout
 
 Install Git and Go 1.26. Run `make check` or `./scripts/check.sh` with Bash on Unix, or `.\scripts\check.ps1` with Windows PowerShell 5.1. These commands check formatting, run tests and vet, and build the CLI. GNU Make is optional.
-
-See [Contributing](../CONTRIBUTING.md) for the review process and [Architecture](architecture.md) for the package map.
 
 ## Common commands
 
@@ -43,8 +47,7 @@ The Windows script runs formatting verification, tests, vet, and build serially.
 - Add package comments and comments for exported identifiers.
 - Wrap boundary errors with the action and input role/path, without dumping sensitive input.
 - Sort output explicitly; never depend on Go map iteration.
-- Use `TODO(TD-NNN)` only when the referenced task exists.
-- Preserve backward-compatible CLI and data contracts unless an ADR approves a break.
+- Preserve backward-compatible CLI and data contracts throughout 1.x.
 
 ## Tests and fixtures
 
@@ -102,7 +105,6 @@ When adding a flag, format, finding kind, configuration key, or public Go symbol
 - add positive, negative, and deterministic-ordering tests as applicable;
 - update `README.md`, `docs/cli-spec.md`, and/or format documentation;
 - update `CHANGELOG.md` under **Unreleased**;
-- update project state/tasks; and
-- create an ADR if the decision constrains multiple stages or future compatibility.
+- explain cross-package design changes in the architecture guide.
 
 For the 1.x line, a new default finding or evidence key is not a routine addition: it can change an existing CI exit from `0` to `1`, so it must be opt-in or wait for a new major version. External-package tests under `pkg/tracedelta` lock the public consumer surface without importing internals.

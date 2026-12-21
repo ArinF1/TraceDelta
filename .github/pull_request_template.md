@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- What changes and why? Link the relevant issue or TD-### task. -->
+<!-- What changes and why? Link the relevant issue. -->
 
 ## Verification
 
@@ -11,4 +11,4 @@
 - [ ] Tests cover any behavior changes.
 - [ ] I documented any compatibility, privacy, or security impact.
 - [ ] All fixtures are synthetic and the diff contains no sensitive data.
-- [ ] Documentation, project records, and any required design decisions are up to date.
+- [ ] Documentation reflects the change.

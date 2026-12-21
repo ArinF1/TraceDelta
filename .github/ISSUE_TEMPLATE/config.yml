@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/ArinF1/TraceDelta/security/advisories/new
     about: Report vulnerabilities through GitHub's private reporting channel.
   - name: Support policy
-    url: https://github.com/ArinF1/TraceDelta/blob/main/SUPPORT.md
+    url: https://github.com/ArinF1/TraceDelta/blob/main/README.md#support
     about: Read the support and data-safety guidance.
