@@ -1,6 +1,6 @@
 # Command-line specification
 
-This document defines the implemented CLI and its v1 compatibility boundary. ADR 0003 governs intentional 1.x changes.
+See the [1.x compatibility policy](release-process.md#versioning) for guarantees across releases.
 
 ## Command overview
 

@@ -1,6 +1,16 @@
-# Trace and span matching
+# Comparing traces
 
-Matching answers which baseline operation corresponds to which candidate operation. It is deliberately separate from diffing: a diff rule should not have to guess whether two spans describe the same work.
+## Comparison rules
+
+| Finding | When it appears |
+| --- | --- |
+| Added span | An operation exists only in the candidate. |
+| Removed span | An operation exists only in the baseline. |
+| Status change | A matched span changes status, including a recovery from `ERROR`. |
+| Error type change | Both spans have `ERROR` status and their string `error.type` evidence differs. Missing and empty values are distinct. |
+| Duration increase | A matched span gets slower by at least the relative **and** absolute thresholds. Defaults are 20% and 10 ms. |
+
+For example, increasing from 20 ms to 25 ms exceeds 20% but adds only 5 ms, so the default policy reports no slowdown. Increasing from 50 ms to 60 ms meets both thresholds exactly and produces a finding. See [threshold options](cli-spec.md#duration-threshold) for zero baselines and overrides.
 
 ## How matching works
 
@@ -60,7 +70,7 @@ A score is an implementation detail unless it can be explained. Reports should p
 
 ## Ambiguity and unmatched items
 
-When trace or span candidates remain indistinguishable after supported signals, TraceDelta returns a typed comparison error. The current diagnostic reports only baseline/candidate counts and the safe signal categories considered. [TD-017](tasks.md#td-017--explain-ambiguous-matches) tracks richer diagnostics.
+When trace or span candidates remain indistinguishable after supported signals, TraceDelta returns a typed comparison error. The current diagnostic reports only baseline/candidate counts and the safe signal categories considered.
 
 Items with no credible candidate become added or removed at the appropriate trace/span level. A low-confidence forced match is worse than an honest unmatched result because it can fabricate status, latency, or relationship changes.
 

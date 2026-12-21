@@ -32,4 +32,4 @@ Maintainers will acknowledge reports, coordinate investigation and remediation p
 
 ## Security expectations for contributions
 
-Contributions should preserve local-first processing, avoid unnecessary network access, validate untrusted input, bound resource use where practical, avoid logging trace contents by default, and keep CI permissions at the minimum required level. See [`docs/privacy-and-security.md`](docs/privacy-and-security.md) for the project threat model and data-handling direction.
+Contributions should preserve local-first processing, avoid unnecessary network access, validate untrusted input, bound resource use where practical, avoid logging trace contents by default, and keep CI permissions at the minimum required level. See [`docs/privacy-and-security.md`](../docs/privacy-and-security.md) for the project threat model and data-handling direction.

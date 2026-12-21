@@ -4,7 +4,7 @@
 
 - Added an [offline RAG example](examples/rag/README.md) that detects skipped retrieval even when the answer stays the same.
 - Removed the one-time branch exception from the example regression workflow. Changes to the shared checkout fixture now trigger comparison too.
-- Retired `scripts/update-project-state.sh` and the v0.1 recording tools. The [video and recording sources](docs/demo.md) remain available.
+- Retired `scripts/update-project-state.sh` and the v0.1 recording tools. The [video and recording sources](examples/regression-app/README.md#video) remain available.
 
 ## [1.0.0] - 2026-12-09
 
@@ -28,13 +28,13 @@
 
 ### Compatibility
 
-The [1.x compatibility policy](docs/decisions/0003-v1-stability-boundary.md) covers the input profile, comparison rules and ordering, CLI, GitHub Action, public Go API, and `tracedelta.report/v1`. Scripts should read JSON because text and HTML presentation can change.
+The [1.x compatibility policy](docs/release-process.md#versioning) covers the input profile, comparison rules and ordering, CLI, GitHub Action, public Go API, and `tracedelta.report/v1`. Scripts should read JSON because text and HTML presentation can change.
 
 ## [0.1.0] - 2026-07-21
 
 - Introduced local comparisons for OTLP/HTTP JSON and trace-only File Exporter JSONL, with deterministic matching and attribute redaction.
 - Added findings for added and removed spans, status and `error.type` changes, and slowdowns meeting both the relative and absolute thresholds.
-- Added text, JSON, and offline HTML reports, a GitHub Action, a shell wrapper for other CI providers, and a [pull request demonstration](docs/demo.md).
+- Added text, JSON, and offline HTML reports, a GitHub Action, a shell wrapper for other CI providers, and a [pull request demonstration](examples/regression-app/README.md#video).
 - Published Linux, macOS, and Windows binaries with SHA-256 checksums.
 
 [Unreleased]: https://github.com/ArinF1/TraceDelta/compare/v1.0.0...HEAD

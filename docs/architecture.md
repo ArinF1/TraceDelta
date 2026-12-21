@@ -26,13 +26,13 @@ The [GitHub Action](github-action.md) builds the CLI from the selected ref. It u
 | `cmd/tracedelta` | Parse commands and flags, manage standard streams, and select process exit codes. |
 | `pkg/tracedelta` | Expose public Go types, options, limits, comparison functions, and writers. |
 | `internal/compare` | Orchestrate the shared pipeline and return findings with their normalized matches. |
-| `internal/mcp` | Register the [stdio tools](decisions/0004-local-mcp.md), restrict evidence, and separate tool errors from gate verdicts. |
+| `internal/mcp` | Register the [stdio tools](cli-spec.md#tracedelta-mcp), restrict evidence, and separate tool errors from gate verdicts. |
 | `internal/model` | Define the domain types shared across stages. |
 | `internal/otlp` | Decode and validate the [supported trace formats](../testdata/README.md). |
 | `internal/redact` | Remove denied attributes before they can influence evidence. |
 | `internal/normalize` | Resolve parents and canonicalize order, timing, and identity fields. |
 | `internal/match` | Pair traces and spans one-to-one or return an ambiguity error. |
-| `internal/diff` | Apply the [comparison rules](product-spec.md#comparison-rules) and order findings. |
+| `internal/diff` | Apply the [comparison rules](trace-matching.md#comparison-rules) and order findings. |
 | `internal/report` | Render text, JSON, and HTML from a single comparison result. |
 
 ## Input preparation
@@ -62,7 +62,7 @@ The matcher groups traces by their root operations. It pairs unique exact struct
 
 The [matching rules](trace-matching.md) allow an otherwise unique operation to change parent. Each span can appear in at most one pair. Unresolved ties return an error with counts and signal categories, without trace values.
 
-The diff stage applies the [comparison rules](product-spec.md#comparison-rules) to paired and unpaired spans. It records the effective thresholds for a slowdown and distinguishes missing, empty, and present error types. Reporters never recompute these decisions.
+The diff stage applies the [comparison rules](trace-matching.md#comparison-rules) to paired and unpaired spans. It records the effective thresholds for a slowdown and distinguishes missing, empty, and present error types. Reporters never recompute these decisions.
 
 ## Reports and errors
 
@@ -74,4 +74,4 @@ The MCP server reserves stdout for JSON-RPC. A failed gate returns a normal verd
 
 ## Compatibility
 
-The [1.x compatibility policy](decisions/0003-v1-stability-boundary.md) covers public interfaces and comparison semantics. Internal package types can change independently. See the [decision records](decisions/) for the rationale and the [development guide](development.md) for tests and benchmarks.
+The [1.x compatibility policy](release-process.md#versioning) covers public interfaces and comparison semantics. Internal package types can change independently. See the [contributing guide](../.github/CONTRIBUTING.md) for tests and benchmarks.

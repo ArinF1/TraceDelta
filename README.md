@@ -6,7 +6,7 @@
 
 TraceDelta compares two OpenTelemetry trace exports and shows what changed at runtime. Run the same request on two builds to see which calls appeared, disappeared, failed, or slowed down.
 
-[Download v1.0.0](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0) · [Watch the 52-second demo](docs/demo.md) · [CLI reference](docs/cli-spec.md) · [GitHub Action](docs/github-action.md)
+[Download v1.0.0](https://github.com/ArinF1/TraceDelta/releases/tag/v1.0.0) · [Watch the 52-second demo](https://github.com/ArinF1/TraceDelta/releases/download/v0.1.0/tracedelta-v0.1-demo.webm) · [CLI reference](docs/cli-spec.md) · [GitHub Action](docs/github-action.md)
 
 ## Try it locally
 
@@ -55,7 +55,7 @@ Place the verified binary on your `PATH` as `tracedelta` (`tracedelta.exe` on Wi
 
 ## Compare your own traces
 
-Capture the same scenario on the base branch and the proposed change. Save each run as [OTLP/HTTP JSON or trace-only JSONL](testdata/README.md). TraceDelta reads both files locally and matches spans across runs even when IDs and timestamps change.
+Capture the same scenario on the base branch and the proposed change. Save each run as [OTLP/HTTP JSON or trace-only JSONL](testdata/README.md). TraceDelta reads both files locally and [matches spans across runs](docs/trace-matching.md) even when IDs and timestamps change.
 
 ```sh
 tracedelta compare --baseline base.json --candidate pr.json --format html --output report.html
@@ -78,10 +78,14 @@ TraceDelta removes common sensitive attributes before matching. Span names and f
 | Goal | Guide |
 | --- | --- |
 | Check a pull request and keep the reports | [GitHub Actions workflow](examples/github-action/compare.yml) · [Other CI providers](examples/ci/README.md) |
-| Inspect a regression in Codex, Claude Code, or Cursor | [Local MCP setup](docs/cli-spec.md#client-setup) |
+| Inspect a regression with an MCP client | [Local MCP setup](docs/cli-spec.md#client-setup) |
 | Compare traces from Go | [Public API tour](examples/api-tour/README.md) |
 | Reproduce a failing pull request | [Checkout example](examples/regression-app/README.md) |
 | Detect skipped retrieval despite an identical answer | [Offline RAG example](examples/rag/README.md) |
 | Measure an HTTP slowdown with PostgreSQL | [MatterHarbor demo](examples/matterharbor/README.md) |
 
-[Changelog](CHANGELOG.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+## Support
+
+[Search issues](https://github.com/ArinF1/TraceDelta/issues) or [report a bug](https://github.com/ArinF1/TraceDelta/issues/new/choose). Include your TraceDelta version, OS, command, expected result and actual output. Use synthetic traces and remove private details. [Report vulnerabilities privately](.github/SECURITY.md).
+
+[Changelog](CHANGELOG.md) · [Architecture](docs/architecture.md) · [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [MIT license](LICENSE)

@@ -11,7 +11,7 @@ No future network behavior should be introduced silently. Any integration that t
 ## Safe fixtures and development data
 
 - Commit only synthetic trace fixtures created for the repository.
-- Never copy raw production traces into issues, pull requests, testdata, snapshots, or session logs.
+- Never copy raw production traces into issues, pull requests, testdata, or snapshots.
 - Do not use real names, emails, account/customer IDs, tokens, internal domains, or proprietary query data in examples.
 - Review generated reports before attaching them to CI artifacts or public issues.
 - If sensitive data is committed, stop sharing it, follow the host's secret-removal procedure, rotate exposed credentials, and report the incident through the security process.
@@ -87,4 +87,4 @@ TraceDelta does not protect a compromised machine, malicious Go toolchain, or al
 
 ## Responsible disclosure
 
-Report suspected vulnerabilities privately to `tracedelta.security@gmail.com` according to [`SECURITY.md`](../SECURITY.md). Do not open a public issue containing exploit details, secrets, personal data, or sensitive traces.
+Report suspected vulnerabilities privately to `tracedelta.security@gmail.com` according to [`SECURITY.md`](../.github/SECURITY.md). Do not open a public issue containing exploit details, secrets, personal data, or sensitive traces.
